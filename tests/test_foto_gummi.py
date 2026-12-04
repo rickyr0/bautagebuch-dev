@@ -8,7 +8,8 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="+ Bericht für heute").click(); pg.wait_for_timeout(800)
     pg.locator("summary:has-text('Fotos')").click(); pg.wait_for_timeout(200)
     pg.locator("input[type=file]").first.set_input_files("/tmp/p.jpg"); pg.wait_for_timeout(2500)
-    pg.locator(".photo img").first.click(); pg.wait_for_selector(".fs.photo"); pg.wait_for_timeout(300)
+    check("Neues Foto: erscheint durch Wisch-Maske (reveal)", pg.locator(".photos .photo img.reveal").count() == 1, pg.locator(".photos .photo img.reveal").count())
+    pg.locator(".photo img").first.click(); pg.wait_for_selector(".fs.photo"); check("Foto öffnen: Kreis-Maske läuft", pg.evaluate("document.querySelector('.fs.photo').getAnimations().length") > 0); pg.wait_for_timeout(500)
     box=pg.locator(".fs.photo .stage").bounding_box(); cx=box["x"]+box["width"]/2; cy=box["y"]+box["height"]/2
     pg.mouse.click(cx,cy); pg.mouse.click(cx,cy); pg.wait_for_timeout(500)
     tr=lambda: pg.evaluate("document.querySelector('.fs.photo img').style.transform")
@@ -17,4 +18,4 @@ with sync_playwright() as p:
     for i in range(1,31): pg.mouse.move(cx-100+i*10,cy)
     pg.wait_for_timeout(50); dr = tr(); print("drag", dr)
     pg.mouse.up(); pg.wait_for_timeout(100); print("mid", tr()); pg.wait_for_timeout(500)
-    af = tr(); fx = lambda t: float(re.search(r"translate3d\(([-\d.]+)px", t).group(1)); check("Foto am Rand: gibt nach (Überhang 0 < x < 25)", 0 < fx(dr) < 25, dr); check("Foto federt danach exakt an den Rand zurück", fx(af) == 0, af); check("keine JavaScript-Fehler", not pg.errs, pg.errs); print("ALLE OK" if ok else "FEHLER VORHANDEN")
+    af = tr(); fx = lambda t: float(re.search(r"translate3d\(([-\d.]+)px", t).group(1)); check("Foto am Rand: gibt nach (Überhang 0 < x < 25)", 0 < fx(dr) < 25, dr); check("Foto federt danach exakt an den Rand zurück", fx(af) == 0, af); pg.locator(".fs.photo .acts button").click(); pg.wait_for_timeout(500); check("Foto schließen: Ansicht ist weg", pg.locator(".fs.photo").count() == 0); check("keine JavaScript-Fehler", not pg.errs, pg.errs); print("ALLE OK" if ok else "FEHLER VORHANDEN")

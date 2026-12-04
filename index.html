@@ -186,6 +186,9 @@ button,.btn{border-radius:12px;border-width:1.5px}input,textarea,select{border-r
 details.sec summary .st{flex:0 1 auto}details.sec.off summary .st{text-decoration:line-through;opacity:.55}details.sec.off summary .eye{opacity:.6}
 .om{min-width:52px;font-weight:700}.om.on{background:var(--ink);color:var(--bg)}.doc h3{font-size:14px;margin:14px 0 4px}
 
+/* Runde 6: Masken. Frische Fotos wischen von links nach rechts auf, das große Foto wächst als Kreis aus der Fingerstelle */
+@keyframes wipeIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.reveal{animation:wipeIn .34s cubic-bezier(.2,.8,.25,1) both}
 /* Runde 7: Wischen mit dem Finger (Seite folgt dem Finger), Gummiband, Herunterziehen = Update suchen */
 #app.sw>div>*{transform:translateX(var(--sx,0px));will-change:transform}
 #app.sw.sy>div>*:not(header.top):not(.bar){transform:translateY(var(--sy,0px))}

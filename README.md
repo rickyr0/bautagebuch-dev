@@ -36,3 +36,8 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Bei „Bewegung reduzieren“ gibt es keine Bewegung, nur die Schnellwisch-Entscheidung.
 - Code: Abschnitt „Wischen mit dem Finger“ in app.js, CSS „Runde 7“ in index.html.
 - Tests: tests/test_wischen.py, tests/test_foto_gummi.py, tests/test_sperre.py
+
+## Masken (ab 0.9.0)
+- Frisch aufgenommene Fotos wischen von links nach rechts auf (nur einmal, danach nicht mehr).
+- Das große Foto wächst als Kreis aus der Stelle, an die du getippt hast, und schrumpft beim Schließen wieder dorthin.
+- Bei „Bewegung reduzieren“ erscheint alles sofort. Test: tests/test_foto_gummi.py

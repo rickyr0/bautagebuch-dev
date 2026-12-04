@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.8.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.9.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -145,6 +145,9 @@ const DB = (() => {
 
 const S = { projects: [], reports: [], settings: null, locked: false, open: { wetter: true, leistungen: true }, installEvt: null };
 const PU = {}; // Foto-ID -> Adresse zum Anzeigen (nur im Arbeitsspeicher)
+const NEWPH = new Set(); // frisch aufgenommene Fotos: erscheinen einmal durch eine Wisch-Maske
+const revealCls = id => { if (NEWPH.has(id)) { setTimeout(() => NEWPH.delete(id), 700); return "reveal"; } return ""; };
+let lastPt = { x: innerWidth / 2, y: innerHeight / 2 }; addEventListener("pointerdown", e => { lastPt = { x: e.clientX, y: e.clientY }; }, { capture: true, passive: true }); // wo zuletzt getippt wurde (Startpunkt der Foto-Maske)
 const pending = new Map(); let saveTimer = null;
 
 function queueSave(store, obj) { pending.set(store + ":" + obj.id, [store, obj]); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 500); }
@@ -300,7 +303,7 @@ async function render(keepScroll = true) {
   const dir = enterDir; enterDir = 0; if (dir && !reduceMotion() && !S.locked && el.animate) enterAnim(el, dir);
 }
 /* Seitenwechsel: neue Seite gleitet kurz herein (hinein: von rechts, zurück: von links). Der untere Knopfbalken blendet nur ein, weil er fest am Bildschirm sitzt. */
-function enterAnim(el, dir) { const opt = { duration: 230, easing: "cubic-bezier(.2,.8,.25,1)" };
+function enterAnim(el, dir) { const opt = { duration: 290, easing: "cubic-bezier(.2,.8,.25,1)" };
   [...el.children].forEach(c => c.animate(c.classList.contains("bar") ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: "translateX(" + (dir > 0 ? 44 : -28) + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], opt)); }
 function iconBtn(label, path, fn) { const b = h("button", { class: "back", "aria-label": label, title: label, onclick: fn }); b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + "</svg>"; return b; }
 function gearBtn() { const b = h("button", { class: "back", "aria-label": "Einstellungen", onclick: () => go("settings") }); b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'; return b; }
@@ -596,7 +599,7 @@ function viewReport2(r, p, root, u) {
   if (!r.nameMF) { r.nameMF = omName(r); }
   root.append(sec("maengel", "Mängel und offene Punkte", r.maengel.length ? openCount(r) + " offen" : "", h("div", {}, mae, empty(r.maengel, "Keine Mängel."), add(r.maengel, { text: "", verantw: "", frist: "", status: "offen" }, "+ Mangel"), h("p", { class: "muted", style: "font-size:13px;margin:12px 0 0" }, "Bestätigung: beide Seiten haben von den Mängeln erfahren"), sigRow([["signMK", "nameMK", "Kunde"], ["signMF", "nameMF", firmLabel()]])), r.maengel.some(m => m.status !== "erledigt")));
 
-  const ph = h("div", { class: "photos" }); r.fotos.forEach((f, i) => ph.append(h("div", { class: "photo" }, h("img", { src: PU[f.id] || "", alt: f.note || "Baustellenfoto", onclick: () => viewPhoto(f) }),
+  const ph = h("div", { class: "photos" }); r.fotos.forEach((f, i) => ph.append(h("div", { class: "photo" }, h("img", { class: revealCls(f.id), src: PU[f.id] || "", alt: f.note || "Baustellenfoto", onclick: () => viewPhoto(f) }),
     h("div", { class: "b" }, sel(f, "tag", TAGS, "Art des Fotos"), inp(f, "note", { placeholder: "Notiz zum Foto", "aria-label": "Fotonotiz" }), h("div", { style: "display:flex;gap:6px" }, h("button", { class: "small", style: "flex:1", onclick: () => annotate(f, r) }, "Markieren"),
       h("button", { class: "small danger", "aria-label": "Foto entfernen", onclick: async () => { if (!(await ask("Foto entfernen?"))) return; await DB.del("photos", f.id); delete PU[f.id]; r.fotos.splice(i, 1); saveR(r); render(); } }, "✕"))))));
   let phBtn = null; // der Knopf, mit dem die Fotoauswahl geöffnet wurde (zeigt den Fortschritt)
@@ -632,8 +635,8 @@ function fixDialog(r, p, pre) {
     const dt = h("input", { type: "date", value: fix.date, "aria-label": "Datum" }); dt.addEventListener("input", () => { fix.date = dt.value; });
     const nf = h("input", { value: fix.nameF, "aria-label": "Name " + firmLabel(), placeholder: "Name" }); nf.addEventListener("input", () => { fix.nameF = nf.value; }); const nk = h("input", { value: fix.nameK, "aria-label": "Name Kunde", placeholder: "Name" }); nk.addEventListener("input", () => { fix.nameK = nk.value; });
     const cam = h("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none", onchange: e => add([...e.target.files]) }), gal = h("input", { type: "file", accept: "image/*", multiple: true, style: "display:none", onchange: e => add([...e.target.files]) }); let pb = null;
-    const add = async files => { if (!files.length) return; const bz = busyOn(pb, "Foto 1 von " + files.length + " …"); let i = 0, okc = 0; for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); fix.fotos.push(id); okc++; } catch (e) { toast("Foto konnte nicht gespeichert werden", "warn"); } } await loadPhotos(fix.fotos); bz.off(); drawForm(); if (files.length > 1 && okc === files.length) toast(okc + " Fotos gespeichert", true); };
-    const ph = h("div", { class: "gal" }, ...fix.fotos.map(id => h("button", { class: "gal-i", type: "button", "aria-label": "Foto ansehen", onclick: () => viewPhoto({ id }) }, h("img", { src: PU[id] || "", alt: "Foto der Behebung" }))));
+    const add = async files => { if (!files.length) return; const bz = busyOn(pb, "Foto 1 von " + files.length + " …"); let i = 0, okc = 0; for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); NEWPH.add(id); fix.fotos.push(id); okc++; } catch (e) { toast("Foto konnte nicht gespeichert werden", "warn"); } } await loadPhotos(fix.fotos); bz.off(); drawForm(); if (files.length > 1 && okc === files.length) toast(okc + " Fotos gespeichert", true); };
+    const ph = h("div", { class: "gal" }, ...fix.fotos.map(id => h("button", { class: "gal-i", type: "button", "aria-label": "Foto ansehen", onclick: () => viewPhoto({ id }) }, h("img", { class: revealCls(id), src: PU[id] || "", alt: "Foto der Behebung" }))));
     box.replaceChildren(h("h2", { style: "margin-bottom:6px" }, "Mangel beheben"), h("p", { style: "font-weight:700;margin:0 0 10px" }, cur.text), h("label", {}, "Wie wurde der Mangel behoben?"), note, S.settings.diktat && SR ? h("div", { style: "margin-top:6px" }, micBtn(note, fix, "note", r)) : null,
       h("div", { style: "height:10px" }), h("label", {}, "Behoben am"), dt, h("div", { style: "height:10px" }), h("label", {}, "Fotos"), fix.fotos.length ? ph : null, cam, gal, h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" }, h("button", { class: "small", onclick: e => { pb = e.currentTarget; cam.click(); } }, "+ Foto aufnehmen"), h("button", { class: "small", onclick: e => { pb = e.currentTarget; gal.click(); } }, "Aus Galerie")),
       h("div", { style: "height:12px" }), h("label", {}, "Name (" + firmLabel() + ")"), nf, h("div", { style: "height:8px" }), sigField(r, "signF", firmLabel(), fix, drawForm), h("div", { style: "height:12px" }), h("label", {}, "Name (Kunde)"), nk, h("div", { style: "height:8px" }), sigField(r, "signK", "Kunde", fix, drawForm),
@@ -653,7 +656,7 @@ async function pdfFix(r, p, mg, btn) { try { await withBusy(btn, "PDF wird erste
 async function fixDetail(mg) { // behobener Mangel: Notiz, Fotos, Unterschriften
   const f = mg.fix || {}; await loadPhotos(f.fotos || []); let m;
   m = modal([h("h2", { style: "margin-bottom:6px" }, "Behobener Mangel"), h("p", { style: "font-weight:700;margin:0 0 6px" }, mg.text), h("p", { class: "muted", style: "font-size:13px;margin:0 0 10px" }, "Gemeldet im Bericht vom " + fmtDate(mg.date) + (f.date ? " · behoben am " + fmtDate(f.date) : "")),
-    h("label", {}, "Behebung"), h("p", { style: "white-space:pre-line;margin:4px 0 10px" }, f.note || "–"), (f.fotos || []).length ? h("div", { class: "gal" }, ...f.fotos.map(id => h("button", { class: "gal-i", type: "button", "aria-label": "Foto ansehen", onclick: () => viewPhoto({ id }) }, h("img", { src: PU[id] || "", alt: "Foto der Behebung" })))) : null,
+    h("label", {}, "Behebung"), h("p", { style: "white-space:pre-line;margin:4px 0 10px" }, f.note || "–"), (f.fotos || []).length ? h("div", { class: "gal" }, ...f.fotos.map(id => h("button", { class: "gal-i", type: "button", "aria-label": "Foto ansehen", onclick: () => viewPhoto({ id }) }, h("img", { class: revealCls(id), src: PU[id] || "", alt: "Foto der Behebung" })))) : null,
     h("div", { class: "grid", style: "margin-top:12px" }, ...[["signF", "nameF", firmLabel()], ["signK", "nameK", "Kunde"]].map(([k, n, lab]) => h("div", {}, h("label", {}, lab), h("div", { class: "sigprev" }, f[k] ? h("img", { src: f[k], alt: "Unterschrift " + lab }) : "–"), h("div", { class: "muted", style: "font-size:13px" }, [f[n], f[k + "At"] && fmtDT(f[k + "At"])].filter(Boolean).join(" · "))))),
     h("div", { class: "acts" }, h("button", { onclick: e => { const rr = S.reports.find(x => (x.maengel || []).some(y => y.id === mg.id)); if (rr) pdfFix(rr, proj(rr.projectId) || { name: "Baustelle" }, rr.maengel.find(y => y.id === mg.id), e.currentTarget); } }, "Als PDF speichern"), h("button", { class: "danger", onclick: async () => { if (!(await ask("Behebung löschen? Der Mangel ist danach wieder offen und kann neu behoben werden, mit neuen Unterschriften.", "Behebung löschen"))) return;
       for (const id of f.fotos || []) { try { await DB.del("photos", id); } catch (e) { } if (PU[id]) { URL.revokeObjectURL(PU[id]); delete PU[id]; } }
@@ -674,7 +677,7 @@ function shrink(file, max, q, type = "image/jpeg") { // Neu zeichnen entfernt EX
 }
 async function addPhotos(r, files, btn) {
   if (!files.length) return; const bz = busyOn(btn, "Foto 1 von " + files.length + " …"); let ok = 0, i = 0;
-  for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); r.fotos.push({ id, note: "", tag: "Fortschritt", time: new Date().toISOString() }); ok++; }
+  for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); NEWPH.add(id); r.fotos.push({ id, note: "", tag: "Fortschritt", time: new Date().toISOString() }); ok++; }
     catch (e) { toast("Foto konnte nicht gespeichert werden: " + (e.message || e.name), "warn"); } }
   saveR(r); await flush(); bz.off(); S.open.fotos = true; render(); if (files.length > 1 && ok === files.length) toast(ok + " Fotos gespeichert", true);
 }
@@ -1025,9 +1028,9 @@ async function viewPhoto(f) { // einziger Ort, an dem gezoomt werden darf. Das B
   const clampT = () => { const g = geo(), w = g.iw * sc, hh = g.ih * sc; return [w > g.sw ? Math.min(-g.l0, Math.max(g.sw - w - g.l0, tx)) : (g.sw - w) / 2 - g.l0, hh > g.sh ? Math.min(-g.t0, Math.max(g.sh - hh - g.t0, ty)) : (g.sh - hh) / 2 - g.t0]; };
   const draw = (x, y) => { img.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + sc + ")"; };
   const apply = elastic => { if (sc <= 1) { sc = 1; tx = 0; ty = 0; } const [cx, cy] = clampT();
-    if (elastic === true && !reduceMotion()) { const ox = tx - cx, oy = ty - cy; draw(cx + Math.sign(ox) * rubber(Math.abs(ox), 40), cy + Math.sign(oy) * rubber(Math.abs(oy), 40)); return; } // Gummiband am Rand
+    if (elastic === true && !reduceMotion()) { const ox = tx - cx, oy = ty - cy; draw(cx + Math.sign(ox) * rubber(Math.abs(ox), 16), cy + Math.sign(oy) * rubber(Math.abs(oy), 16)); return; } // Gummiband am Rand
     tx = cx; ty = cy; draw(tx, ty); };
-  const settle = () => { const [cx, cy] = clampT(); if (sc <= 1 || (cx === tx && cy === ty) || reduceMotion()) return apply(); const x0 = tx, y0 = ty; tween(0, 1, 280, easeOut, k => { tx = x0 + (cx - x0) * k; ty = y0 + (cy - y0) * k; draw(tx, ty); }, () => apply()); }; // federt zurück
+  const settle = () => { const [cx, cy] = clampT(); if (sc <= 1 || (cx === tx && cy === ty) || reduceMotion()) return apply(); const ox = tx - cx, oy = ty - cy, x0 = cx + Math.sign(ox) * rubber(Math.abs(ox), 16), y0 = cy + Math.sign(oy) * rubber(Math.abs(oy), 16); tween(0, 1, 260, easeOut, k => { tx = x0 + (cx - x0) * k; ty = y0 + (cy - y0) * k; draw(tx, ty); }, () => apply()); }; // federt zurück
   const zoomTo = (ns, cx, cy) => { const g = geo(), b = stage.getBoundingClientRect(), px = cx - b.left - g.l0, py = cy - b.top - g.t0; ns = Math.min(8, Math.max(1, ns)); tx = px - (px - tx) * ns / sc; ty = py - (py - ty) * ns / sc; sc = ns; apply(); };
   stage.addEventListener("pointerdown", e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY];
     if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); s0 = sc; }
@@ -1036,9 +1039,11 @@ async function viewPhoto(f) { // einziger Ort, an dem gezoomt werden darf. Das B
     if (pts.size === 2) { const [a, b] = [...pts.values()]; zoomTo(s0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (d0 || 1), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
     else if (sc > 1 && last) { tx += e.clientX - last[0]; ty += e.clientY - last[1]; apply(true); } last = [e.clientX, e.clientY]; });
   const up = e => { pts.delete(e.pointerId); last = null; if (pts.size === 1) last = [...pts.values()][0]; if (pts.size === 0) settle(); }; stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
-  const close = () => { ov.remove(); document.body.style.overflow = ""; };
+  let closing = false; const R = Math.hypot(innerWidth, innerHeight), circ = r => "circle(" + r + "px at " + lastPt.x + "px " + lastPt.y + "px)";
+  const close = () => { if (closing) return; closing = true; document.body.style.overflow = ""; if (reduceMotion() || !ov.animate) return ov.remove(); ov.animate([{ clipPath: circ(R) }, { clipPath: circ(0) }], { duration: 220, easing: "ease-in", fill: "forwards" }).finished.then(() => ov.remove(), () => ov.remove()); };
   const ov = h("div", { class: "fs photo", role: "dialog", "aria-modal": "true", "aria-label": "Foto" }, stage, f.note ? h("p", { style: "color:#fff;padding:0 12px;margin:6px 0" }, f.note) : null, h("div", { class: "acts" }, h("button", { class: "primary", onclick: close }, "Schließen")));
   document.body.append(ov); document.body.style.overflow = "hidden";
+  if (!reduceMotion() && ov.animate) ov.animate([{ clipPath: circ(0) }, { clipPath: circ(R) }], { duration: 300, easing: "cubic-bezier(.2,.8,.25,1)" }); // Foto wächst aus der Fingerstelle heraus
 }
 function micAdd(r) { // Diktat: jeder erkannte Satz wird eine neue Tätigkeit. Eingetragen wird beim Stopp.
   const got = []; return dictate(v => got.push(v), () => { if (!got.length) return; got.splice(0).forEach(v => { const e = r.leistungen.find(x => !x.text); if (e) e.text = v; else r.leistungen.push({ id: uid(), text: v }); }); saveR(r); render(); });
