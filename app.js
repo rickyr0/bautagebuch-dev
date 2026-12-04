@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.6.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.6.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -63,12 +63,15 @@ function linkify(text) { // Telefonnummern antippbar machen
 }
 /* Meldungen. Eine neue Meldung ersetzt die alte sofort (nichts stapelt sich mehr).
    toast(text)       = einfache Meldung, ohne Animation (für häufige Dinge wie das Auge)
-   toast(text, true) = Erfolg: Haken zeichnet sich, die Meldung pulsiert einmal (nur für seltene, besondere Momente) */
+   toast(text, true) = Erfolg: Haken zeichnet sich, die Meldung pulsiert einmal (nur für seltene, besondere Momente)
+   toast(text, "warn") = wichtige Warnung: rotes Kreuz, gleiche Bewegung */
 let toastTimer = null;
-const checkIcon = () => { const s = h("span", { class: "ckicon", "aria-hidden": "true" }); s.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; return s; };
+const checkIcon = bad => { const s = h("span", { class: "ckicon" + (bad ? " bad" : ""), "aria-hidden": "true" });
+  s.innerHTML = bad ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M7 7l10 10"/><path class="tick" pathLength="1" d="M17 7L7 17"/></svg>'
+    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; return s; };
 function toast(msg, ok) {
   document.querySelectorAll(".toast[data-t]").forEach(e => e.remove()); clearTimeout(toastTimer);
-  const t = h("div", { class: "toast" + (ok ? " ok" : ""), role: "status", "data-t": "1" }, ...(ok ? [checkIcon(), msg] : [msg]));
+  const t = h("div", { class: "toast" + (ok === "warn" ? " warn" : ok ? " ok" : ""), role: ok === "warn" ? "alert" : "status", "data-t": "1" }, ...(ok ? [checkIcon(ok === "warn"), msg] : [msg]));
   document.body.append(t); toastTimer = setTimeout(() => t.remove(), 3200);
 }
 /* Fortschritt direkt am Knopf (Doherty): Der Knopf reagiert sofort (Drehkreis + Text), ist währenddessen gesperrt
@@ -611,7 +614,7 @@ function fixDialog(r, p, pre) {
     const dt = h("input", { type: "date", value: fix.date, "aria-label": "Datum" }); dt.addEventListener("input", () => { fix.date = dt.value; });
     const nf = h("input", { value: fix.nameF, "aria-label": "Name " + firmLabel(), placeholder: "Name" }); nf.addEventListener("input", () => { fix.nameF = nf.value; }); const nk = h("input", { value: fix.nameK, "aria-label": "Name Kunde", placeholder: "Name" }); nk.addEventListener("input", () => { fix.nameK = nk.value; });
     const cam = h("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none", onchange: e => add([...e.target.files]) }), gal = h("input", { type: "file", accept: "image/*", multiple: true, style: "display:none", onchange: e => add([...e.target.files]) }); let pb = null;
-    const add = async files => { if (!files.length) return; const bz = busyOn(pb, "Foto 1 von " + files.length + " …"); let i = 0; for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); fix.fotos.push(id); } catch (e) { toast("Foto konnte nicht gespeichert werden"); } } await loadPhotos(fix.fotos); bz.off(); drawForm(); };
+    const add = async files => { if (!files.length) return; const bz = busyOn(pb, "Foto 1 von " + files.length + " …"); let i = 0, okc = 0; for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); fix.fotos.push(id); okc++; } catch (e) { toast("Foto konnte nicht gespeichert werden"); } } await loadPhotos(fix.fotos); bz.off(); drawForm(); if (files.length > 1 && okc === files.length) toast(okc + " Fotos gespeichert", true); };
     const ph = h("div", { class: "gal" }, ...fix.fotos.map(id => h("button", { class: "gal-i", type: "button", "aria-label": "Foto ansehen", onclick: () => viewPhoto({ id }) }, h("img", { src: PU[id] || "", alt: "Foto der Behebung" }))));
     box.replaceChildren(h("h2", { style: "margin-bottom:6px" }, "Mangel beheben"), h("p", { style: "font-weight:700;margin:0 0 10px" }, cur.text), h("label", {}, "Wie wurde der Mangel behoben?"), note, S.settings.diktat && SR ? h("div", { style: "margin-top:6px" }, micBtn(note, fix, "note", r)) : null,
       h("div", { style: "height:10px" }), h("label", {}, "Behoben am"), dt, h("div", { style: "height:10px" }), h("label", {}, "Fotos"), fix.fotos.length ? ph : null, cam, gal, h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" }, h("button", { class: "small", onclick: e => { pb = e.currentTarget; cam.click(); } }, "+ Foto aufnehmen"), h("button", { class: "small", onclick: e => { pb = e.currentTarget; gal.click(); } }, "Aus Galerie")),
@@ -628,7 +631,7 @@ function fixDone(r, p, mg) { // nach dem Beheben: PDFs anbieten. Das Speichern b
     h("button", { class: "primary", style: "width:100%;margin-bottom:8px", onclick: e => pdfReport(r, p, e.currentTarget) }, "Bericht als PDF speichern"), h("button", { style: "width:100%", onclick: e => pdfFix(r, p, mg, e.currentTarget) }, "Nur die Behebung als PDF speichern"),
     h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Schließen"))]);
 }
-async function pdfFix(r, p, mg, btn) { try { await withBusy(btn, "PDF wird erstellt …", async () => { await saveFile("Mängelbehebung " + fmtDate(mg.fix.date || r.date).replace(/\./g, "-") + " " + safeName(p.name) + ".pdf", await buildFixPdf(r, p, mg)); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message); } }
+async function pdfFix(r, p, mg, btn) { try { await withBusy(btn, "PDF wird erstellt …", async () => { if (await saveFile("Mängelbehebung " + fmtDate(mg.fix.date || r.date).replace(/\./g, "-") + " " + safeName(p.name) + ".pdf", await buildFixPdf(r, p, mg))) toast("PDF erstellt", true); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message); } }
 async function fixDetail(mg) { // behobener Mangel: Notiz, Fotos, Unterschriften
   const f = mg.fix || {}; await loadPhotos(f.fotos || []); let m;
   m = modal([h("h2", { style: "margin-bottom:6px" }, "Behobener Mangel"), h("p", { style: "font-weight:700;margin:0 0 6px" }, mg.text), h("p", { class: "muted", style: "font-size:13px;margin:0 0 10px" }, "Gemeldet im Bericht vom " + fmtDate(mg.date) + (f.date ? " · behoben am " + fmtDate(f.date) : "")),
@@ -655,7 +658,7 @@ async function addPhotos(r, files, btn) {
   if (!files.length) return; const bz = busyOn(btn, "Foto 1 von " + files.length + " …"); let ok = 0, i = 0;
   for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); r.fotos.push({ id, note: "", tag: "Fortschritt", time: new Date().toISOString() }); ok++; }
     catch (e) { toast("Foto konnte nicht gespeichert werden: " + (e.message || e.name)); } }
-  saveR(r); await flush(); bz.off(); S.open.fotos = true; render();
+  saveR(r); await flush(); bz.off(); S.open.fotos = true; render(); if (files.length > 1 && ok === files.length) toast(ok + " Fotos gespeichert", true);
 }
 async function annotate(f, r) {
   const rec = await DB.get("photos", f.id); if (!rec) return; const bmp = await createImageBitmap(rec.blob);
@@ -951,7 +954,7 @@ async function backupZip(btn) { // einzige Sicherungsart: eine ZIP, mit Passwort
   const b = await promptText("Passwort wiederholen", "Passwort", { password: true, ok: "Sichern" }); if (b == null) return; if (a !== b) return toast("Die beiden Passwörter sind verschieden");
   try { // erst wenn die Datei wirklich gespeichert/geteilt wurde, gilt die Sicherung als gemacht
     const saved = await withBusy(btn, "Sicherung wird erstellt …", async b => { const zip = await buildBackupZip(a, t => b.set(t)); return await saveFile(CFG.filePrefix + "-Sicherung-" + todayISO() + ".zip", zip); });
-    if (saved) { await backupDone(); toast("Sicherung erstellt", true); } else toast("Nicht gespeichert. Die Sicherung wurde abgebrochen.");
+    if (saved) { await backupDone(); toast("Sicherung erstellt", true); } else toast("Nicht gespeichert. Die Sicherung wurde abgebrochen.", "warn");
   } catch (e) { console.error(e); toast("Sicherung fehlgeschlagen: " + e.message); }
 }
 async function importBackup(file) {
@@ -1130,7 +1133,7 @@ function reportHTML(r, p) { // Dokumentansicht. Fotos und Unterschriften bleiben
     '<p class="m"><small>Erstellt ' + esc(fmtDT(r.created)) + (r.lockedAt ? ", abgeschlossen " + esc(fmtDT(r.lockedAt)) : "") + ".</small></p>";
 }
 async function pdfReport(r, p, btn) { // echte PDF-Datei. Auf dem iPhone öffnet sich das Teilen-Menü (Drucken, Sichern, Senden)
-  try { await withBusy(btn, "PDF wird erstellt …", async () => { await flush(); const blob = await buildReportPdf(r, p); await saveFile("Bautagebuch " + r.date + " " + safeName(p.name) + ".pdf", blob); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message); }
+  try { await withBusy(btn, "PDF wird erstellt …", async () => { await flush(); const blob = await buildReportPdf(r, p); if (await saveFile("Bautagebuch " + r.date + " " + safeName(p.name) + ".pdf", blob)) toast("PDF erstellt", true); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message); }
 }
 function exportCSV(p) {
   const rows = [["Datum", "Wetter", "Arbeitsbeginn", "Arbeitsende", "Personal (Std.)", "Personenstunden", "Geräte", "Leistungen", "Material", "Zählerstände", "Anmerkungen", "Anordnungen", "Mängel offen", "Mängel gesamt", "Fotos", "Abgeschlossen"]];

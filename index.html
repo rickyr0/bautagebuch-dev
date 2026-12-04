@@ -114,7 +114,9 @@ details.sec .body{padding:0 14px 14px}
 @keyframes pulseBox{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
 .ckicon{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ok);color:#fff;flex:0 0 24px}
 .ckicon .tick{stroke-dasharray:1;stroke-dashoffset:1;animation:tickDraw .3s .1s ease-out forwards}
-.toast.ok{width:max-content;display:flex;align-items:center;gap:10px;animation:pulseToast .35s ease-out both}
+.toast.ok,.toast.warn{width:max-content;display:flex;align-items:center;gap:10px;animation:pulseToast .35s ease-out both}
+.ckicon.bad{background:#d32f2f}
+.toast.warn{border:2px solid #d32f2f}
 h2.okh{display:flex;align-items:center;gap:10px}
 h2.okh .ckicon{animation:pulseBox .35s .1s ease-out both}
 @media (prefers-reduced-motion:reduce){.ckicon .tick{stroke-dashoffset:0}}

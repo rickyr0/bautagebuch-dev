@@ -32,6 +32,7 @@ with sync_playwright() as p:
     check("PDF: keine zusätzliche Meldung 'wird erstellt'", pg.locator(".toast").count() == 0)
     check("PDF: Knopf behält seine Breite", pg.evaluate("document.querySelector('.bar button.busy').style.minWidth !== ''"))
     with pg.expect_download(timeout=10000): pass
+    pg.wait_for_selector(".toast.ok", timeout=3000); check("PDF: Bestätigung 'PDF erstellt' mit Haken", "PDF erstellt" in txt(pg, ".toast.ok"), txt(pg, ".toast.ok"))
     check("PDF: danach Knopf wieder normal ('PDF')", wait_gone(pg, ".bar button.busy") and pg.locator(".bar button", has_text="PDF").first.is_enabled() and txt(pg, ".bar button") .strip() == "PDF", txt(pg, ".bar button"))
     # Doppeltipp -> nur ein Download
     n = {"d": 0}; pg.on("download", lambda d: n.__setitem__("d", n["d"] + 1))
@@ -66,6 +67,7 @@ with sync_playwright() as p:
         if not t: break
         pg.wait_for_timeout(60)
     check("Fotos: 'Foto 1 von 3 …' bis 'Foto 3 von 3 …' am Knopf", any("Foto 1 von 3" in x for x in seen) and any("Foto 3 von 3" in x for x in seen), seen)
+    pg.wait_for_selector(".toast.ok", timeout=3000); check("Fotos: Bestätigung '3 Fotos gespeichert'", "3 Fotos gespeichert" in txt(pg, ".toast.ok"), txt(pg, ".toast.ok"))
     check("Fotos: danach alle 3 gespeichert, Knopf normal", pg.evaluate("S.reports[0].fotos.length") == before + 3 and pg.locator("button.busy").count() == 0)
 
     # ---------- Diktat ----------
@@ -90,7 +92,7 @@ with sync_playwright() as p:
     backup(None); pg.wait_for_selector("button.busy", timeout=4000); lab = txt(pg, "button.busy")
     check("Sicherung: Fortschritt am Knopf", "Sicherung" in lab or "Bericht" in lab or "verschlüsselt" in lab, lab)
     pg.wait_for_selector(".toast", timeout=15000); t = txt(pg, ".toast")
-    check("Sicherung abgebrochen: KEINE Erfolgsmeldung, sondern Hinweis", "Nicht gespeichert" in t and pg.locator(".toast.ok").count() == 0, t)
+    check("Sicherung abgebrochen: KEINE Erfolgsmeldung, sondern Warnung mit rotem Kreuz", "Nicht gespeichert" in t and pg.locator(".toast.ok").count() == 0 and pg.locator(".toast.warn .ckicon.bad").count() == 1, t)
     check("Sicherung abgebrochen: 'letzte Sicherung' bleibt unverändert", pg.evaluate("S.settings.lastBackup") is None, pg.evaluate("S.settings.lastBackup"))
     # (b) echt gespeichert
     pg.evaluate("window.saveFile = async () => true"); pg.get_by_role("button", name="Sicherung erstellen").click()
