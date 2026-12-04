@@ -48,3 +48,8 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Tests: tests/test_adresse.py, tests/test_foto_gummi.py
 
 - (0.9.2) Das große Foto fliegt nahtlos aus dem Vorschaubild und zurück: Bild wird verschoben, skaliert und auf den Ausschnitt des Vorschaubilds beschnitten, ohne Ruck am Ende.
+
+## Element erweitern (ab 0.10.0)
+- Tippst du in einer Liste auf eine Baustelle oder einen Bericht, wächst die neue Seite aus genau diesem Eintrag (0,38 s); das alte Bild blendet darunter aus. Zurück bleibt das Hereingleiten von links.
+- Dialoge, die aus einem Listeneintrag oder aus der Adresse kommen, wachsen aus dem angetippten Element. Andere Dialoge behalten die normale Einblendung (häufige Aktionen bleiben bewusst ohne extra Effekt).
+- Bei „Bewegung reduzieren“ passiert nichts davon. Test: tests/test_erweitern.py

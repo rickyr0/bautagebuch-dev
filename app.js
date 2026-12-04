@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.9.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.10.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -118,7 +118,12 @@ function modal(content, wide) {
   const real = m.remove.bind(m);
   m.remove = () => { if (m.classList.contains("closing")) return; if (m.dataset.nofade || reducedMotion()) return real();
     m.classList.add("closing"); m.setAttribute("aria-hidden", "true"); setTimeout(real, 170); };
-  document.body.append(m); return m;
+  const trig = !reducedMotion() ? tapEl() : null, tEl = trig && trig.closest ? trig.closest(".list-item, .maplink") : null, tRect = tEl ? tEl.getBoundingClientRect() : null;
+  document.body.append(m);
+  if (tRect && tRect.width > 0 && m.animate) { // Element erweitern: der Dialog wächst aus dem angetippten Eintrag heraus
+    const box = m.firstChild; m.classList.add("grow"); const b = box.getBoundingClientRect(), c = v => Math.max(0, v);
+    box.animate([{ clipPath: "inset(" + c(tRect.top - b.top) + "px " + c(b.right - tRect.right) + "px " + c(b.bottom - tRect.bottom) + "px " + c(tRect.left - b.left) + "px round 10px)", opacity: .5 }, { clipPath: "inset(0px 0px 0px 0px round 14px)", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2,.8,.25,1)" }); }
+  return m;
 }
 function ask(text, ok = "Löschen", danger = true) {
   return new Promise(res => { let m; const close = v => { m.remove(); res(v); };
@@ -161,7 +166,8 @@ const S = { projects: [], reports: [], settings: null, locked: false, open: { we
 const PU = {}; // Foto-ID -> Adresse zum Anzeigen (nur im Arbeitsspeicher)
 const NEWPH = new Set(); // frisch aufgenommene Fotos: erscheinen einmal durch eine Wisch-Maske
 const revealCls = id => { if (NEWPH.has(id)) { setTimeout(() => NEWPH.delete(id), 700); return "reveal"; } return ""; };
-let lastPt = { x: innerWidth / 2, y: innerHeight / 2 }; addEventListener("pointerdown", e => { lastPt = { x: e.clientX, y: e.clientY }; }, { capture: true, passive: true }); // wo zuletzt getippt wurde (Startpunkt der Foto-Maske)
+let lastPt = { x: innerWidth / 2, y: innerHeight / 2 }; let lastPtT = 0; addEventListener("pointerdown", e => { lastPt = { x: e.clientX, y: e.clientY }; lastPtT = performance.now(); }, { capture: true, passive: true });
+const tapEl = () => (performance.now() - lastPtT < 1500 ? document.elementFromPoint(lastPt.x, lastPt.y) : null); // das Element, das gerade angetippt wurde (nur kurz nach dem Tippen) // wo zuletzt getippt wurde (Startpunkt der Foto-Maske)
 const pending = new Map(); let saveTimer = null;
 
 function queueSave(store, obj) { pending.set(store + ":" + obj.id, [store, obj]); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 500); }
@@ -297,8 +303,8 @@ function go(view, pid, rid, mode) {
   if (view !== "report") nav.from = null; go2(view, pid, rid, mode);
 }
 const NAVDEPTH = { home: 0, project: 1, maengel: 1, settings: 1, privacy: 2, report: 2 };
-let enterDir = 0; // +1 = tiefer hinein (von rechts), -1 = zurück (von links), 0 = ohne Bewegung
-function go2(view, pid, rid, mode) { enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); }
+let enterDir = 0, growRect = null; // +1 = tiefer hinein (von rechts), -1 = zurück (von links), 0 = ohne Bewegung
+function go2(view, pid, rid, mode) { enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); growRect = null; if (enterDir > 0) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li && !li.closest(".modal")) growRect = li.getBoundingClientRect(); } nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); }
 let renderToken = 0;
 async function render(keepScroll = true) {
   const t = ++renderToken, y = window.scrollY;
@@ -313,11 +319,19 @@ async function render(keepScroll = true) {
     else el = viewHome();
   } catch (e) { console.error(e); el = h("div", { class: "notice alert" }, "Anzeigefehler: " + e.message, h("br"), h("button", { onclick: () => go("home") }, "Zur Startseite")); }
   if (t !== renderToken) return;
+  const dir = enterDir, gr = growRect; enterDir = 0; growRect = null;
+  const snap = dir > 0 && gr && !reduceMotion() && !S.locked ? makeSnap() : null; // altes Bild festhalten, damit die neue Seite aus dem angetippten Eintrag darüber wachsen kann
   $app.replaceChildren(el); if (keepScroll) window.scrollTo(0, y);
-  const dir = enterDir; enterDir = 0; if (dir && !reduceMotion() && !S.locked && el.animate) enterAnim(el, dir);
+  if (dir && !reduceMotion() && !S.locked && el.animate) enterAnim(el, dir, gr, snap); else if (snap) snap.remove();
 }
 /* Seitenwechsel: neue Seite gleitet kurz herein (hinein: von rechts, zurück: von links). Der untere Knopfbalken blendet nur ein, weil er fest am Bildschirm sitzt. */
-function enterAnim(el, dir) { const opt = { duration: 290, easing: "cubic-bezier(.2,.8,.25,1)" };
+function makeSnap() { const w = h("div", { class: "swin" }); [...$app.childNodes].forEach(n => w.append(n.cloneNode(true))); w.style.transform = "translateY(" + (-window.scrollY) + "px)";
+  const o = h("div", { class: "swl prev" }, w); document.body.append(o); return o; }
+function growIn(gr, snap) { // Element erweitern: die neue Seite wächst aus dem angetippten Eintrag, das alte Bild blendet darunter aus
+  const ar = $app.getBoundingClientRect(), c = v => Math.max(0, v);
+  $app.animate([{ clipPath: "inset(" + c(gr.top) + "px " + c(ar.right - gr.right) + "px " + c(ar.height - gr.bottom) + "px " + c(gr.left - ar.left) + "px round 14px)", opacity: .35 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.25,1)" });
+  if (snap) { snap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: "ease", fill: "forwards" }); setTimeout(() => snap.remove(), 420); } }
+function enterAnim(el, dir, gr, snap) { if (dir > 0 && gr) return growIn(gr, snap); if (snap) snap.remove(); const opt = { duration: 290, easing: "cubic-bezier(.2,.8,.25,1)" };
   [...el.children].forEach(c => c.animate(c.classList.contains("bar") ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: "translateX(" + (dir > 0 ? 44 : -28) + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], opt)); }
 function iconBtn(label, path, fn) { const b = h("button", { class: "back", "aria-label": label, title: label, onclick: fn }); b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + "</svg>"; return b; }
 function gearBtn() { const b = h("button", { class: "back", "aria-label": "Einstellungen", onclick: () => go("settings") }); b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'; return b; }
