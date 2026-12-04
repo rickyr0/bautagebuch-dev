@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.9.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.9.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -56,6 +56,13 @@ function h(tag, attrs, ...kids) {
   for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
   return el;
 }
+/* Adresse antippen = Karten-App öffnet. Es wird erst beim Antippen etwas an Karten/Maps übergeben (iPhone: Apple Karten, Android: Karten-App, sonst Google Maps im Browser). */
+function mapsUrl(adr) { const q = encodeURIComponent(adr), ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod|Macintosh/.test(ua)) return "https://maps.apple.com/?q=" + q;
+  if (/Android/.test(ua)) return "geo:0,0?q=" + q;
+  return "https://www.google.com/maps/search/?api=1&query=" + q; }
+function mapLink(adr) { const a = h("a", { class: "maplink", href: mapsUrl(adr), rel: "noopener", "aria-label": "Adresse in Karten öffnen: " + adr });
+  a.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'; a.append(h("span", {}, adr)); return a; }
 function linkify(text) { // Telefonnummern antippbar machen
   const out = []; let last = 0; const re = /(\+?\d[\d ()\/-]{6,}\d)/g; let m;
   while ((m = re.exec(text))) { out.push(text.slice(last, m.index)); out.push(h("a", { href: "tel:" + m[1].replace(/[^\d+]/g, "") }, m[1])); last = m.index + m[1].length; }
@@ -376,7 +383,8 @@ function viewMaengelAll() { // alle offenen Mängel, nach Baustelle gruppiert, j
 function viewProject() {
   const p = proj(nav.pid); if (!p) { nav.view = "home"; return viewHome(); }
   const root = h("div"); root.append(topbar(p.name, () => go("home"), iconBtn("Baustelle bearbeiten", '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>', () => editProject(p))));
-  const info = [p.adresse, p.auftraggeber && "AG: " + p.auftraggeber, p.bauleiter && "BL: " + p.bauleiter].filter(Boolean).join(" · "); if (info) root.append(h("p", { class: "muted", style: "margin:8px 0 0" }, info));
+  const info = [p.auftraggeber && "AG: " + p.auftraggeber, p.bauleiter && "BL: " + p.bauleiter].filter(Boolean).join(" · ");
+  if ((p.adresse || "").trim()) root.append(mapLink(p.adresse.trim())); if (info) root.append(h("p", { class: "muted", style: "margin:8px 0 0" }, info));
   if (p.kontakte) root.append(h("p", { style: "white-space:pre-line;font-size:14px;margin:8px 0 0" }, ...linkify(p.kontakte)));
   const rs = reportsOf(p.id), td = todayISO(), todays = rs.find(r => r.date === td);
   root.append(h("div", { style: "display:flex;gap:8px;margin:12px 0;flex-wrap:wrap" },
@@ -1040,10 +1048,13 @@ async function viewPhoto(f) { // einziger Ort, an dem gezoomt werden darf. Das B
     else if (sc > 1 && last) { tx += e.clientX - last[0]; ty += e.clientY - last[1]; apply(true); } last = [e.clientX, e.clientY]; });
   const up = e => { pts.delete(e.pointerId); last = null; if (pts.size === 1) last = [...pts.values()][0]; if (pts.size === 0) settle(); }; stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
   let closing = false; const R = Math.hypot(innerWidth, innerHeight), circ = r => "circle(" + r + "px at " + lastPt.x + "px " + lastPt.y + "px)";
-  const close = () => { if (closing) return; closing = true; document.body.style.overflow = ""; if (reduceMotion() || !ov.animate) return ov.remove(); ov.animate([{ clipPath: circ(R) }, { clipPath: circ(0) }], { duration: 220, easing: "ease-in", fill: "forwards" }).finished.then(() => ov.remove(), () => ov.remove()); };
+  // Das große Foto wächst aus dem angetippten Vorschaubild und schrumpft beim Schließen wieder dorthin zurück
+  const srcEl = (() => { const e = document.elementFromPoint(lastPt.x, lastPt.y); return e && e.closest ? (e.closest(".gal-i img, .photo img, img[data-fid]") || e.closest("img")) : null; })();
+  const boxMask = () => { if (srcEl && srcEl.isConnected) { const b = srcEl.getBoundingClientRect(); if (b.width > 0) return "inset(" + Math.max(0, b.top) + "px " + Math.max(0, innerWidth - b.right) + "px " + Math.max(0, innerHeight - b.bottom) + "px " + Math.max(0, b.left) + "px round 8px)"; } return "inset(" + lastPt.y + "px " + (innerWidth - lastPt.x) + "px " + (innerHeight - lastPt.y) + "px " + lastPt.x + "px round 8px)"; };
+  const close = () => { if (closing) return; closing = true; document.body.style.overflow = ""; if (reduceMotion() || !ov.animate) return ov.remove(); ov.animate([{ clipPath: "inset(0px 0px 0px 0px round 0px)" }, { clipPath: boxMask() }], { duration: 320, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }).finished.then(() => ov.remove(), () => ov.remove()); };
   const ov = h("div", { class: "fs photo", role: "dialog", "aria-modal": "true", "aria-label": "Foto" }, stage, f.note ? h("p", { style: "color:#fff;padding:0 12px;margin:6px 0" }, f.note) : null, h("div", { class: "acts" }, h("button", { class: "primary", onclick: close }, "Schließen")));
   document.body.append(ov); document.body.style.overflow = "hidden";
-  if (!reduceMotion() && ov.animate) ov.animate([{ clipPath: circ(0) }, { clipPath: circ(R) }], { duration: 300, easing: "cubic-bezier(.2,.8,.25,1)" }); // Foto wächst aus der Fingerstelle heraus
+  if (!reduceMotion() && ov.animate) ov.animate([{ clipPath: boxMask() }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], { duration: 420, easing: "cubic-bezier(.2,.8,.25,1)" }); // Foto wächst aus dem Vorschaubild heraus
 }
 function micAdd(r) { // Diktat: jeder erkannte Satz wird eine neue Tätigkeit. Eingetragen wird beim Stopp.
   const got = []; return dictate(v => got.push(v), () => { if (!got.length) return; got.splice(0).forEach(v => { const e = r.leistungen.find(x => !x.text); if (e) e.text = v; else r.leistungen.push({ id: uid(), text: v }); }); saveR(r); render(); });
