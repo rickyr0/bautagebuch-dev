@@ -44,9 +44,9 @@ with sync_playwright() as p:
     drag(pg, 200, 300, 200, 520, release=False); pg.wait_for_timeout(60)
     y = float(pg.evaluate("getComputedStyle(document.getElementById('app')).getPropertyValue('--sy')").replace('px', '') or 0)
     check("Herunterziehen: Inhalt gibt gummiartig nach (0 < y < Zugweg)", 40 < y < 220, y)
-    check("Hinweis 'Loslassen zum Suchen' erscheint", "Loslassen" in pg.inner_text(".ptr"), pg.inner_text(".ptr"))
+    check("Hinweis 'Loslassen, um nach Updates zu suchen' erscheint", "Loslassen" in pg.inner_text(".ptr"), pg.inner_text(".ptr"))
     touch(pg, "touchEnd", 200, 520); pg.wait_for_timeout(300)
-    check("Beim Loslassen: 'Suche Update …' sichtbar", "Suche" in (pg.inner_text(".ptr") if pg.locator(".ptr").count() else ""))
+    check("Beim Loslassen: 'Suche Update …' sichtbar", "Suche nach Updates" in (pg.inner_text(".ptr") if pg.locator(".ptr").count() else ""))
     pg.wait_for_selector(".toast", timeout=5000); pg.wait_for_timeout(100)
     check("Kein neues Update: Meldung 'neueste Version'", "neueste Version" in pg.inner_text(".toast"), pg.inner_text(".toast"))
     pg.wait_for_timeout(900)
@@ -74,6 +74,36 @@ with sync_playwright() as p:
     check("Unterseite: Gummiband oben (y>0), Kopfzeile bleibt stehen", y > 30 and pg.evaluate("getComputedStyle(document.querySelector('#app header.top')).transform") == "none", y)
     touch(pg, "touchEnd", 200, 480); pg.wait_for_timeout(600)
     check("Gummiband: danach alles wieder an Ort und Stelle", not pg.evaluate("document.getElementById('app').classList.contains('sw')") and pg.evaluate("getComputedStyle(document.querySelector('#app>div>*:nth-child(3)')).transform") == "none")
+    # --- 0.8.1 ---
+    pg.goto(DEV); pg.wait_for_selector("text=Baustellen"); pg.wait_for_timeout(500)
+    drag(pg, 40, 650, 330, 660); pg.wait_for_timeout(500)
+    check("Startseite: Wischen nach rechts tut nichts (Zahnrad ist kein Zurück)", "Baustellen" in text(pg) and pg.locator(".swl").count() == 0 and pg.evaluate("document.querySelectorAll('.swl,.swpage').length") == 0)
+    check("Nativer Überzug ist aus (overscroll-behavior)", pg.evaluate("getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
+    drag(pg, 200, 700, 200, 400, release=False); pg.wait_for_timeout(60)
+    check("Startseite: Nach oben ziehen zeigt keinen Update-Text", pg.locator(".ptr").count() == 0)
+    touch(pg, "touchEnd", 200, 400); pg.wait_for_timeout(500)
+    # Öffnen mit Animation
+    pg.get_by_text("Wisch").first.click(); pg.wait_for_timeout(40)
+    n = pg.evaluate("[...document.querySelectorAll('#app>div>*')].filter(e=>e.getAnimations().length>0).length")
+    check("Baustelle öffnen: neue Seite gleitet herein (Animation läuft)", n > 0, n)
+    pg.wait_for_selector("text=Berichte (0)"); pg.wait_for_timeout(400)
+    check("Danach keine Animation mehr offen, nichts verschoben", pg.evaluate("[...document.querySelectorAll('#app>div>*')].filter(e=>e.getAnimations().length>0).length") == 0)
+    # Bericht: Datum nur bis heute
+    pg.get_by_text("Anderes Datum").first.click() if pg.get_by_text("Anderes Datum").count() else None
+    pg.wait_for_timeout(300)
+    if pg.locator("#nd").count():
+        mx = pg.evaluate("document.getElementById('nd').max"); import datetime
+        check("Datumsfeld: maximal heute", mx == datetime.date.today().isoformat(), mx)
+        fut = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        pg.fill("#nd", fut); pg.locator(".modal:not(.closing)").get_by_role("button", name="Öffnen").click(); pg.wait_for_timeout(300)
+        check("Zukunftstag: keine Öffnung, Hinweis erscheint", pg.locator("#nd").count() == 1 and "früheren Tag" in pg.inner_text(".toast"), pg.inner_text(".toast") if pg.locator(".toast").count() else "kein Hinweis")
+        pg.locator(".modal:not(.closing)").get_by_role("button", name="Abbrechen").click(); pg.wait_for_timeout(300)
+    else: check("Datumsfeld gefunden", False, "kein #nd")
+    # Unterseite: Kopfzeile bleibt bei Zug nach unten und oben
+    pg.get_by_role("button", name="+ Bericht für heute").click(); pg.wait_for_timeout(900)
+    drag(pg, 200, 600, 200, 800, release=False); pg.wait_for_timeout(60)
+    check("Bericht: Kopfzeile bleibt oben stehen beim Ziehen", pg.evaluate("getComputedStyle(document.querySelector('#app header.top')).transform") == "none" and pg.evaluate("document.querySelector('#app header.top').getBoundingClientRect().top") <= 1)
+    touch(pg, "touchEnd", 200, 800); pg.wait_for_timeout(500)
     check("keine JavaScript-Fehler (normal)", not pg.errs, pg.errs)
     # 7) Bewegung reduzieren
     pr = mk(b, reduce=True); setup(pr)

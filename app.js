@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.8.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.8.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -279,7 +279,9 @@ function go(view, pid, rid, mode) {
     if (n) { ask(n + (n === 1 ? " leere Zeile wurde hinzugefügt, aber nichts eingetragen." : " leere Zeilen wurden hinzugefügt, aber nichts eingetragen.") + " Beim Verlassen werden sie gelöscht.", "Löschen und verlassen", false).then(async ok => { if (ok) { cleanEmpty(r0); await flush(); go(view, pid, rid, mode); } }); return; } }
   if (view !== "report") nav.from = null; go2(view, pid, rid, mode);
 }
-function go2(view, pid, rid, mode) { nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); }
+const NAVDEPTH = { home: 0, project: 1, maengel: 1, settings: 1, privacy: 2, report: 2 };
+let enterDir = 0; // +1 = tiefer hinein (von rechts), -1 = zurück (von links), 0 = ohne Bewegung
+function go2(view, pid, rid, mode) { enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); }
 let renderToken = 0;
 async function render(keepScroll = true) {
   const t = ++renderToken, y = window.scrollY;
@@ -295,7 +297,11 @@ async function render(keepScroll = true) {
   } catch (e) { console.error(e); el = h("div", { class: "notice alert" }, "Anzeigefehler: " + e.message, h("br"), h("button", { onclick: () => go("home") }, "Zur Startseite")); }
   if (t !== renderToken) return;
   $app.replaceChildren(el); if (keepScroll) window.scrollTo(0, y);
+  const dir = enterDir; enterDir = 0; if (dir && !reduceMotion() && !S.locked && el.animate) enterAnim(el, dir);
 }
+/* Seitenwechsel: neue Seite gleitet kurz herein (hinein: von rechts, zurück: von links). Der untere Knopfbalken blendet nur ein, weil er fest am Bildschirm sitzt. */
+function enterAnim(el, dir) { const opt = { duration: 230, easing: "cubic-bezier(.2,.8,.25,1)" };
+  [...el.children].forEach(c => c.animate(c.classList.contains("bar") ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: "translateX(" + (dir > 0 ? 44 : -28) + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], opt)); }
 function iconBtn(label, path, fn) { const b = h("button", { class: "back", "aria-label": label, title: label, onclick: fn }); b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + "</svg>"; return b; }
 function gearBtn() { const b = h("button", { class: "back", "aria-label": "Einstellungen", onclick: () => go("settings") }); b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'; return b; }
 function backBtn(fn) { const b = h("button", { class: "back", "aria-label": "Zurück", onclick: fn }); b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'; return b; }
@@ -405,9 +411,9 @@ function viewProject() {
   return root;
 }
 function pickDate(p) {
-  const i = h("input", { type: "date", id: "nd", value: todayISO() }); let m;
+  const i = h("input", { type: "date", id: "nd", value: todayISO(), max: todayISO() }); let m;
   m = modal([h("label", { for: "nd" }, "Datum des Berichts"), i, h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Abbrechen"), h("button", { class: "primary", onclick: () => {
-    const d = i.value; if (!d) return; m.remove(); const ex = S.reports.find(r => r.projectId === p.id && r.date === d); ex ? go("report", p.id, ex.id) : newReport(p, d); } }, "Öffnen"))]);
+    const d = i.value; if (!d) return; if (d > todayISO()) { toast("Bitte heute oder einen früheren Tag wählen.", "hint"); return; } m.remove(); const ex = S.reports.find(r => r.projectId === p.id && r.date === d); ex ? go("report", p.id, ex.id) : newReport(p, d); } }, "Öffnen"))]);
 }
 function newReport(p, date) {
   const r = { kind: "report", id: "r" + uid(), projectId: p.id, date, weather: { cond: "", tmin: "", tmax: "", wind: "" }, von: "07:00", bis: "16:00", personal: [], geraete: [], leistungen: [{ id: uid(), text: "" }], lieferungen: [], zaehler: [],
@@ -1019,9 +1025,9 @@ async function viewPhoto(f) { // einziger Ort, an dem gezoomt werden darf. Das B
   const clampT = () => { const g = geo(), w = g.iw * sc, hh = g.ih * sc; return [w > g.sw ? Math.min(-g.l0, Math.max(g.sw - w - g.l0, tx)) : (g.sw - w) / 2 - g.l0, hh > g.sh ? Math.min(-g.t0, Math.max(g.sh - hh - g.t0, ty)) : (g.sh - hh) / 2 - g.t0]; };
   const draw = (x, y) => { img.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + sc + ")"; };
   const apply = elastic => { if (sc <= 1) { sc = 1; tx = 0; ty = 0; } const [cx, cy] = clampT();
-    if (elastic === true && !reduceMotion()) { const ox = tx - cx, oy = ty - cy; draw(cx + Math.sign(ox) * rubber(Math.abs(ox), 120), cy + Math.sign(oy) * rubber(Math.abs(oy), 120)); return; } // Gummiband am Rand
+    if (elastic === true && !reduceMotion()) { const ox = tx - cx, oy = ty - cy; draw(cx + Math.sign(ox) * rubber(Math.abs(ox), 40), cy + Math.sign(oy) * rubber(Math.abs(oy), 40)); return; } // Gummiband am Rand
     tx = cx; ty = cy; draw(tx, ty); };
-  const settle = () => { const [cx, cy] = clampT(); if (sc <= 1 || (cx === tx && cy === ty) || reduceMotion()) return apply(); const x0 = tx, y0 = ty; tween(0, 1, 300, easeBack, k => { tx = x0 + (cx - x0) * k; ty = y0 + (cy - y0) * k; draw(tx, ty); }, () => apply()); }; // federt zurück
+  const settle = () => { const [cx, cy] = clampT(); if (sc <= 1 || (cx === tx && cy === ty) || reduceMotion()) return apply(); const x0 = tx, y0 = ty; tween(0, 1, 280, easeOut, k => { tx = x0 + (cx - x0) * k; ty = y0 + (cy - y0) * k; draw(tx, ty); }, () => apply()); }; // federt zurück
   const zoomTo = (ns, cx, cy) => { const g = geo(), b = stage.getBoundingClientRect(), px = cx - b.left - g.l0, py = cy - b.top - g.t0; ns = Math.min(8, Math.max(1, ns)); tx = px - (px - tx) * ns / sc; ty = py - (py - ty) * ns / sc; sc = ns; apply(); };
   stage.addEventListener("pointerdown", e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY];
     if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); s0 = sc; }
@@ -1178,13 +1184,13 @@ function swEnd() { if (!G) return; $app.classList.remove("sw", "sy"); $app.style
 function swApply() { if (!G) return; const W = G.W;
   if (G.mode === "back") { $app.style.setProperty("--sx", G.x + "px"); G.page.style.transform = "translateX(" + G.x + "px)"; G.prev.style.transform = "translateX(" + (-0.3 * W + 0.3 * G.x) + "px)"; }
   else if (G.mode === "next") { $app.style.setProperty("--sx", 0.3 * G.x + "px"); G.next.style.transform = "translateX(" + (W + G.x) + "px)"; }
-  else { $app.style.setProperty("--sy", G.y + "px"); if (G.ptr) { const arm = G.y >= 56; G.ptr.style.opacity = Math.min(1, G.y / 40); if (!G.busy) { G.ptr.querySelector(".ptr-t").textContent = arm ? "Loslassen zum Suchen" : "Nach Update suchen"; G.ptr.classList.toggle("arm", arm); } } }
+  else { $app.style.setProperty("--sy", G.y + "px"); if (G.ptr) { const arm = G.y >= 56; G.ptr.style.opacity = Math.max(0, Math.min(1, G.y / 40)); if (!G.busy) { G.ptr.querySelector(".ptr-t").textContent = arm ? "Loslassen, um nach Updates zu suchen" : "Ziehen, um nach Updates zu suchen"; G.ptr.classList.toggle("arm", arm); } } }
 }
 function swStart(mode) {
   G.mode = mode; G.W = innerWidth; if (reduceMotion()) return; $app.classList.add("sw");
   if (mode === "back") { const el = swPreview(); G.prev = h("div", { class: "swl prev" }, h("div", { class: "swin" }, el)); G.page = h("div", { class: "swpage" }); document.body.append(G.prev, G.page); }
   else if (mode === "next") { G.next = h("div", { class: "swl next" }, h("div", { class: "swin" }, viewSettings())); document.body.append(G.next); }
-  else { $app.classList.add("sy"); const hd = $app.querySelector("header.top"); if (nav.view === "home" && hd) { G.ptr = h("div", { class: "ptr", style: "top:" + (hd.getBoundingClientRect().bottom + 8) + "px" }, h("span", { class: "ptr-i" }), h("span", { class: "ptr-t" }, "Nach Update suchen")); document.body.append(G.ptr); } }
+  else { $app.classList.add("sy"); const hd = $app.querySelector("header.top"); if (nav.view === "home" && hd && G.dir > 0) { G.ptr = h("div", { class: "ptr", style: "top:" + (hd.getBoundingClientRect().bottom + 8) + "px" }, h("span", { class: "ptr-i" }), h("span", { class: "ptr-t" }, "Ziehen, um nach Updates zu suchen")); document.body.append(G.ptr); } }
   G.x = 0; G.y = 0; swApply();
 }
 async function manualUpdateCheck() { // Herunterziehen auf der Startseite: genau eine Abfrage von version.json (keine Daten werden gesendet)
@@ -1192,25 +1198,28 @@ async function manualUpdateCheck() { // Herunterziehen auf der Startseite: genau
   if (st === "none") toast("Du hast die neueste Version (" + VERSION + ")", true);
   else if (st === "error") toast("Update-Suche nicht möglich. Bitte Netz prüfen.", "warn");
 }
+const swBackBtn = () => document.querySelector("header.top button.back[aria-label=\"Zurück\"]"); // nur der Zurück-Pfeil (das Zahnrad hat dieselbe Klasse)
 const swBlocked = t => document.querySelector(".fs,.modal") || S.locked || (t && t.closest && t.closest("canvas,textarea,.noswipe"));
 const swBlockH = t => !!(t && t.closest && t.closest("input,select,.chips")); // beim Wischen nach der Seite nicht über Feldern und Chips-Leisten
 document.addEventListener("touchstart", e => { if (G && G.busy) return; if (e.touches.length !== 1 || swBlocked(e.target)) { G = e.touches.length > 1 ? null : { mode: "none" }; if (e.touches.length > 1) swEnd(); return; }
-  const t = e.touches[0]; G = { mode: null, blockH: swBlockH(e.target), x0: t.clientX, y0: t.clientY, t0: performance.now(), lastT: performance.now(), lastX: t.clientX, v: 0, W: innerWidth }; }, { passive: true });
-document.addEventListener("touchmove", e => { if (!G || G.busy || G.mode === "none" || e.touches.length !== 1) return; const t = e.touches[0], dx = t.clientX - G.x0, dy = t.clientY - G.y0;
+  const t = e.touches[0]; G = { mode: null, blockH: swBlockH(e.target), x0: t.clientX, y0: t.clientY, t0: performance.now(), lastT: performance.now(), lastX: t.clientX, ly: t.clientY, v: 0, W: innerWidth }; }, { passive: true });
+document.addEventListener("touchmove", e => { if (!G || G.busy || G.mode === "none" || e.touches.length !== 1) return; const t = e.touches[0], dx = t.clientX - G.x0, dy = t.clientY - G.y0, stepDy = t.clientY - G.ly; G.ly = t.clientY;
   if (!G.mode) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
-    const atTop = window.scrollY <= 0, atBottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-    if (Math.abs(dx) > 1.4 * Math.abs(dy)) { if (G.blockH) { G.mode = "none"; return; } if (dx > 0 && document.querySelector("header.top .back")) swStart("back"); else if (dx < 0 && nav.view === "home") swStart("next"); else { G.mode = "none"; return; } }
-    else if (Math.abs(dy) > 1.2 * Math.abs(dx) && ((dy > 0 && atTop) || (dy < 0 && atBottom))) { swStart("pull"); G.dir = dy > 0 ? 1 : -1; if (reduceMotion()) { G.dy = dy; return; } }
+    if (!G.vert && Math.abs(dx) > 1.4 * Math.abs(dy)) { if (G.blockH) { G.mode = "none"; return; } if (dx > 0 && swBackBtn()) swStart("back"); else if (dx < 0 && nav.view === "home") swStart("next"); else { G.mode = "none"; return; } }
+    else if (G.vert || Math.abs(dy) > 1.2 * Math.abs(dx)) { // senkrecht: normal scrollen lassen, bis der Rand erreicht ist und der Finger weiter in Richtung Rand zieht
+      G.vert = true; const atTop = window.scrollY <= 0, atBottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+      if (!((stepDy > 0 && atTop) || (stepDy < 0 && atBottom))) return;
+      G.dir = stepDy > 0 ? 1 : -1; G.y0 = t.clientY - stepDy; swStart("pull"); if (reduceMotion()) { G.dy = 0; return; } }
     else { G.mode = "none"; return; } }
   if (e.cancelable) e.preventDefault(); const n = performance.now();
   if (G.mode === "back" || G.mode === "next") { G.v = (t.clientX - G.lastX) / Math.max(1, n - G.lastT); G.lastX = t.clientX; G.lastT = n; if (reduceMotion()) { G.dx = dx; return; } G.x = G.mode === "back" ? Math.max(0, dx) : Math.min(0, dx); }
-  else { G.dy = dy; if (reduceMotion()) return; const d = (dy * G.dir > 0) ? Math.abs(dy) : 0; G.y = G.dir * rubber(d, 240); }
+  else { const dyy = t.clientY - G.y0; G.dy = dyy; if (reduceMotion()) return; const d = (dyy * G.dir > 0) ? Math.abs(dyy) : 0; G.y = G.dir * rubber(d, 240); }
   swApply(); }, { passive: false });
-const swCancel = () => { if (G && G.mode && G.mode !== "none") { if (G.page || G.next || G.ptr || $app.classList.contains("sw")) tween(G.mode === "pull" ? G.y : G.x, 0, 300, G.mode === "pull" ? easeBack : easeOut, v => { if (G) { if (G.mode === "pull") G.y = v; else G.x = v; swApply(); } }, swEnd); else swEnd(); } else G = null; };
+const swCancel = () => { if (G && G.mode && G.mode !== "none") { if (G.page || G.next || G.ptr || $app.classList.contains("sw")) tween(G.mode === "pull" ? G.y : G.x, 0, 300, easeOut, v => { if (G) { if (G.mode === "pull") G.y = v; else G.x = v; swApply(); } }, swEnd); else swEnd(); } else G = null; };
 document.addEventListener("touchcancel", swCancel, { passive: true });
 document.addEventListener("touchend", e => { if (!G || G.busy) return; const g = G; if (!g.mode || g.mode === "none") { G = null; return; }
   const W = g.W, rm = reduceMotion();
-  if (g.mode === "back") { const commit = rm ? (g.dx > 90) : (g.x > W * 0.33 || (g.v > 0.45 && g.x > 50)); const b = document.querySelector("header.top .back");
+  if (g.mode === "back") { const commit = rm ? (g.dx > 90) : (g.x > W * 0.33 || (g.v > 0.45 && g.x > 50)); const b = swBackBtn();
     if (!commit || !b) return rm ? (G = null) : swCancel();
     if (rm) { G = null; b.click(); return; }
     tween(g.x, W, 200, easeOut, v => { g.x = v; swApply(); }, () => { const t0 = renderToken; b.click(); if (renderToken !== t0) swEnd(); else tween(g.x, 0, 220, easeOut, v => { g.x = v; swApply(); }, swEnd); }); }
@@ -1221,9 +1230,9 @@ document.addEventListener("touchend", e => { if (!G || G.busy) return; const g =
   else { const arm = nav.view === "home" && g.dir > 0 && (rm ? g.dy > 110 : g.y >= 56);
     if (!arm) return rm ? (G = null) : swCancel();
     if (rm) { G = null; manualUpdateCheck(); return; }
-    g.busy = true; g.ptr.classList.remove("arm"); g.ptr.classList.add("busy"); g.ptr.querySelector(".ptr-t").textContent = "Suche Update …";
+    g.busy = true; g.ptr.classList.remove("arm"); g.ptr.classList.add("busy"); g.ptr.querySelector(".ptr-t").textContent = "Suche nach Updates …";
     tween(g.y, 56, 200, easeOut, v => { g.y = v; swApply(); }, async () => { const t0 = performance.now(); await manualUpdateCheck(); const w = 700 - (performance.now() - t0); if (w > 0) await new Promise(r => setTimeout(r, w));
-      tween(g.y, 0, 300, easeBack, v => { g.y = v; swApply(); }, swEnd); }); } }, { passive: true });
+      tween(g.y, 0, 300, easeOut, v => { g.y = v; swApply(); }, swEnd); }); } }, { passive: true });
 /* ---------- Updates: nur auf Knopfdruck ----------
    Die App läuft immer auf dem Datei-Stand, auf den sie "gepinnt" ist (Cache + Eintrag "pin", siehe sw.js).
    Eine neue Version erscheint nur als Hinweis. Erst "Jetzt aktualisieren" lädt alle neuen Dateien und stellt um.

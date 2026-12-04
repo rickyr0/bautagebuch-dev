@@ -35,7 +35,7 @@
   --bg:#171b1f; --card:#20262b; --ink:#eceae4; --muted:#9aa4ad; --line:#343c43;
   --accent:#f0813a; --accent-ink:#1a1006; --ok:#5fc27c; --warn:#ff8a80; color-scheme:dark;}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--f-body);-webkit-text-size-adjust:100%}
 #app{max-width:780px;margin:0 auto;padding:0 16px calc(100px + env(safe-area-inset-bottom))}
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + var(--band) + env(safe-area-inset-top)) 0 10px;display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--ink)}

@@ -17,4 +17,4 @@ with sync_playwright() as p:
     for i in range(1,31): pg.mouse.move(cx-100+i*10,cy)
     pg.wait_for_timeout(50); dr = tr(); print("drag", dr)
     pg.mouse.up(); pg.wait_for_timeout(100); print("mid", tr()); pg.wait_for_timeout(500)
-    af = tr(); fx = lambda t: float(re.search(r"translate3d\(([-\d.]+)px", t).group(1)); check("Foto am Rand: gibt nach (Überhang 0 < x < 40)", 0 < fx(dr) < 40, dr); check("Foto federt danach exakt an den Rand zurück", fx(af) == 0, af); check("keine JavaScript-Fehler", not pg.errs, pg.errs); print("ALLE OK" if ok else "FEHLER VORHANDEN")
+    af = tr(); fx = lambda t: float(re.search(r"translate3d\(([-\d.]+)px", t).group(1)); check("Foto am Rand: gibt nach (Überhang 0 < x < 25)", 0 < fx(dr) < 25, dr); check("Foto federt danach exakt an den Rand zurück", fx(af) == 0, af); check("keine JavaScript-Fehler", not pg.errs, pg.errs); print("ALLE OK" if ok else "FEHLER VORHANDEN")
