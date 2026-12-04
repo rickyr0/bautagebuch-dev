@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.6.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.7.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -64,14 +64,15 @@ function linkify(text) { // Telefonnummern antippbar machen
 /* Meldungen. Eine neue Meldung ersetzt die alte sofort (nichts stapelt sich mehr).
    toast(text)       = einfache Meldung, ohne Animation (für häufige Dinge wie das Auge)
    toast(text, true) = Erfolg: Haken zeichnet sich, die Meldung pulsiert einmal (nur für seltene, besondere Momente)
-   toast(text, "warn") = wichtige Warnung: rotes Kreuz, gleiche Bewegung */
+   toast(text, "warn") = Fehler/Abbruch: rotes Kreuz, gleiche Bewegung
+   toast(text, "hint") = Hinweis zur Eingabe: oranges Ausrufezeichen, gleiche Bewegung */
 let toastTimer = null;
-const checkIcon = bad => { const s = h("span", { class: "ckicon" + (bad ? " bad" : ""), "aria-hidden": "true" });
-  s.innerHTML = bad ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M7 7l10 10"/><path class="tick" pathLength="1" d="M17 7L7 17"/></svg>'
+const checkIcon = kind => { const bad = kind === "bad" || kind === true, hint = kind === "hint"; const s = h("span", { class: "ckicon" + (bad ? " bad" : hint ? " hint" : ""), "aria-hidden": "true" });
+  s.innerHTML = hint ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M12 5.5v8"/><path d="M12 18.5v.01"/></svg>' : bad ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M7 7l10 10"/><path class="tick" pathLength="1" d="M17 7L7 17"/></svg>'
     : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; return s; };
 function toast(msg, ok) {
   document.querySelectorAll(".toast[data-t]").forEach(e => e.remove()); clearTimeout(toastTimer);
-  const t = h("div", { class: "toast" + (ok === "warn" ? " warn" : ok ? " ok" : ""), role: ok === "warn" ? "alert" : "status", "data-t": "1" }, ...(ok ? [checkIcon(ok === "warn"), msg] : [msg]));
+  const t = h("div", { class: "toast" + (ok === "warn" ? " warn" : ok === "hint" ? " hint" : ok ? " ok" : ""), role: ok === "warn" ? "alert" : "status", "data-t": "1" }, ...(ok ? [checkIcon(ok === "warn" ? "bad" : ok === "hint" ? "hint" : null), msg] : [msg]));
   document.body.append(t); toastTimer = setTimeout(() => t.remove(), 3200);
 }
 /* Fortschritt direkt am Knopf (Doherty): Der Knopf reagiert sofort (Drehkreis + Text), ist währenddessen gesperrt
@@ -85,6 +86,14 @@ function busyOn(btn, text) {
 }
 const nextPaint = () => new Promise(res => { const t = setTimeout(res, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); res(); }, 0)); }); // dem Handy kurz Zeit zum Zeichnen geben
 async function withBusy(btn, text, fn) { const b = busyOn(btn, text); try { await nextPaint(); return await fn(b); } finally { b.off(); } }
+/* Icon-Wechsel (Runde 5): altes und neues Symbol blenden ineinander über (leichte Skalierung + Weichzeichnung, ca. 0,2 s).
+   setIcon(knopf, svgHtml, animieren). Das erste Zeichnen und "Bewegung reduzieren" wechseln ohne Animation. */
+function setIcon(btn, html, animate) {
+  let box = btn.querySelector(":scope > .icx"); if (!box) { box = h("span", { class: "icx" }); btn.prepend(box); }
+  const cur = box.querySelector(".ic:not(.out)"), n = h("span", { class: "ic" }); n.innerHTML = html;
+  if (!cur || !animate || reducedMotion()) { box.replaceChildren(n); return; }
+  cur.classList.add("out"); n.classList.add("in"); box.append(n); setTimeout(() => cur.remove(), 230);
+}
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* Dialog: Der Hintergrund wird sanft abgedunkelt und leicht unscharf, der Dialog schiebt kurz herein.
    Beim Schließen läuft das rückwärts (ca. 0,17 s). Wer m.remove() aufruft, merkt davon nichts: das Element
@@ -190,9 +199,9 @@ async function decryptText(o, pw) {
 async function pinHash(pin, saltB64) { return toB64(await crypto.subtle.exportKey("raw", await pbkdf2Key(pin, fromB64(saltB64), 150000, ["encrypt"]))); }
 async function setPin() {
   const a = await promptText("App-Sperre einrichten", "PIN (mindestens 4 Ziffern)", { password: true, numeric: true, ok: "Weiter" }); if (a == null) return;
-  if (!/^\d{4,}$/.test(a)) return toast("Die PIN braucht mindestens 4 Ziffern");
+  if (!/^\d{4,}$/.test(a)) return toast("Die PIN braucht mindestens 4 Ziffern", "hint");
   const b = await promptText("PIN wiederholen", "PIN", { password: true, numeric: true, ok: "Speichern" }); if (b == null) return;
-  if (a !== b) return toast("Die beiden PINs sind verschieden");
+  if (a !== b) return toast("Die beiden PINs sind verschieden", "hint");
   const salt = toB64(crypto.getRandomValues(new Uint8Array(16))); S.settings.pin = { salt, hash: await pinHash(a, salt) }; saveSettings(); await flush(); toast("App-Sperre ist an", true); render(); await makeRecovery();
 }
 /* Wiederherstellungscode: einzige Möglichkeit, eine vergessene PIN zu umgehen (ohne Datenverlust). Gespeichert wird nur ein Hash. */
@@ -201,7 +210,10 @@ function newRecCode() { const b = crypto.getRandomValues(new Uint8Array(12)); le
 async function makeRecovery() {
   const code = newRecCode(), salt = toB64(crypto.getRandomValues(new Uint8Array(16)));
   S.settings.rec = { salt, hash: await pinHash(recNorm(code), salt) }; saveSettings(); await flush();
-  await new Promise(res => { let m; const cp = h("button", { onclick: async () => { try { await navigator.clipboard.writeText(code); toast("Code kopiert", true); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben.", "warn"); } } }, "Code kopieren");
+  await new Promise(res => { let m; const COPY = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6a3 3 0 0 1 3-3h9"/></svg>',
+      DONE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', cpl = h("span", {}, "Code kopieren"); let cpT = null;
+    const cp = h("button", { class: "copybtn", onclick: async () => { try { await navigator.clipboard.writeText(code); setIcon(cp, DONE, true); cpl.textContent = "Kopiert"; cp.classList.remove("pulse"); void cp.offsetWidth; cp.classList.add("pulse"); toast("Code kopiert", true);
+      clearTimeout(cpT); cpT = setTimeout(() => { setIcon(cp, COPY, true); cpl.textContent = "Code kopieren"; }, 2200); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben.", "warn"); } } }, cpl); setIcon(cp, COPY, false);
     m = modal([h("h2", { style: "margin-bottom:8px" }, "Wiederherstellungscode"), h("p", {}, "Wenn du die PIN vergisst, kommst du nur mit diesem Code wieder in die App, ohne Daten zu verlieren. Schreibe ihn auf oder speichere ihn an einem sicheren Ort, zum Beispiel in einem Passwortmanager. Er wird nur jetzt angezeigt."),
       h("p", { style: "font:700 24px/1.3 monospace;letter-spacing:.06em;text-align:center;margin:14px 0", "aria-label": "Wiederherstellungscode" }, code), h("p", { class: "muted", style: "font-size:13px" }, "Wer den Code hat, kann die App-Sperre aufheben. Gib ihn nicht weiter."),
       h("div", { class: "acts" }, cp, h("button", { class: "primary", onclick: () => { m.remove(); res(); } }, "Habe ich gesichert"))]); });
@@ -333,7 +345,7 @@ function editProject(p) {
   let m; m = modal([h("h2", { style: "margin-bottom:12px" }, isNew ? "Neue Baustelle" : "Baustelle bearbeiten"),
     h("div", { class: "grid", style: "grid-template-columns:1fr" }, fld("name", "Bezeichnung", "z. B. Zwei-Zimmer-Wohnung Musterstr. 5"), fld("adresse", "Adresse"), fld("auftraggeber", "Auftraggeber"), fld("bauleiter", "Bauleiter / Ersteller"), h("div", {}, h("label", { for: "pf-kontakte" }, "Kontakte"), f.kontakte)),
     h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Abbrechen"), h("button", { class: "primary", onclick: () => {
-      const name = f.name.value.trim(); if (!name) { f.name.focus(); return toast("Bitte eine Bezeichnung eingeben"); }
+      const name = f.name.value.trim(); if (!name) { f.name.focus(); return toast("Bitte eine Bezeichnung eingeben", "hint"); }
       for (const k in f) p[k] = f[k].value.trim(); if (isNew) S.projects.push(p); saveP(p); flush().then(() => { m.remove(); render(); toast(isNew ? "Baustelle angelegt" : "Baustelle gespeichert", true); }); } }, "Speichern"))]);
   f.name.focus();
 }
@@ -491,8 +503,8 @@ async function viewReport() {
   if (r.locked || nav.mode === "maengel") return viewDocument(r, p, root, nav.mode === "maengel");
   const EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>', EYE_OFF = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
   const sec = (key, title, badge, body, warn) => { r.hidden = r.hidden || {}; const canHide = !NOHIDE.includes(key), eye = h("button", { class: "eye", type: "button" }), det = h("details", { class: "sec" + (r.hidden[key] ? " off" : ""), open: S.open[key] ? true : null, ontoggle: e => { S.open[key] = e.target.open; } });
-    const paint = () => { eye.innerHTML = r.hidden[key] ? EYE_OFF : EYE; eye.setAttribute("aria-label", r.hidden[key] ? "Im Bericht einblenden" : "Im abgeschlossenen Bericht ausblenden"); det.classList.toggle("off", !!r.hidden[key]); };
-    eye.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); r.hidden[key] = !r.hidden[key]; saveR(r); paint(); toast(r.hidden[key] ? "„" + title + "“ wird im Bericht und PDF nicht angezeigt" : "„" + title + "“ wird wieder angezeigt"); }); paint();
+    const paint = anim => { setIcon(eye, r.hidden[key] ? EYE_OFF : EYE, anim === true); eye.setAttribute("aria-label", r.hidden[key] ? "Im Bericht einblenden" : "Im abgeschlossenen Bericht ausblenden"); det.classList.toggle("off", !!r.hidden[key]); };
+    eye.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); r.hidden[key] = !r.hidden[key]; saveR(r); paint(true); toast(r.hidden[key] ? "„" + title + "“ wird im Bericht und PDF nicht angezeigt" : "„" + title + "“ wird wieder angezeigt"); }); paint();
     det.append(h("summary", {}, h("span", { class: "st" }, title), badge != null && badge !== "" ? h("span", { class: "badge" + (warn ? " warn" : "") }, String(badge)) : null, canHide ? eye : null), h("div", { class: "body" }, body)); return det; };
   const bind = (el, obj, key) => { el.addEventListener("input", () => { obj[key] = el.value; saveR(r); }); return el; };
   const inp = (obj, key, attrs) => bind(h("input", { ...attrs, value: obj[key] ?? "" }), obj, key);
@@ -588,7 +600,7 @@ function viewReport2(r, p, root, u) {
 
   root.append(sec("sign", "Unterschriften", r.signBL ? "unterschrieben" : "", h("div", {}, sigField(r, "signBL", "Obermonteur"))));
   root.append(h("div", { class: "bar" }, h("div", { class: "in" }, h("button", { onclick: e => pdfReport(r, p, e.currentTarget) }, "PDF"),
-    h("button", { class: "primary", onclick: async () => { if (!r.signBL) { S.open.sign = true; render(); return toast("Bitte zuerst als Obermonteur unterschreiben"); } if (await ask("Bericht abschließen? Danach sind keine Änderungen mehr möglich, bis du die Bearbeitung wieder aktivierst.", "Abschließen", false)) { cleanEmpty(r); r.locked = true; r.lockedAt = new Date().toISOString(); saveR(r); render(); toast("Bericht abgeschlossen", true); } } }, "Abschließen"),
+    h("button", { class: "primary", onclick: async () => { if (!r.signBL) { S.open.sign = true; render(); return toast("Bitte zuerst als Obermonteur unterschreiben", "hint"); } if (await ask("Bericht abschließen? Danach sind keine Änderungen mehr möglich, bis du die Bearbeitung wieder aktivierst.", "Abschließen", false)) { cleanEmpty(r); r.locked = true; r.lockedAt = new Date().toISOString(); saveR(r); render(); toast("Bericht abgeschlossen", true); } } }, "Abschließen"),
     h("button", { class: "danger", "aria-label": "Bericht löschen", onclick: async () => { if (await ask("Diesen Bericht mit allen Fotos endgültig löschen?")) { await deleteReport(r); go("project", p.id); } } }, "Löschen"))));
   return root;
 }
@@ -602,7 +614,7 @@ function viewDocument(r, p, root, mm) { // abgeschlossener Bericht: sieht aus wi
 }
 /* ---------- Mängel beheben ---------- */
 function fixDialog(r, p, pre) {
-  const list = maengelOf(r); if (!openCount(r)) return toast("Alle Mängel dieses Berichts sind bereits behoben");
+  const list = maengelOf(r); if (!openCount(r)) return toast("Alle Mängel dieses Berichts sind bereits behoben", "hint");
   const box = h("div"); let m, cur = null, fix = null;
   const cancelFix = async () => { if (fix) for (const id of fix.fotos) { try { await DB.del("photos", id); } catch (e) { } delete PU[id]; } fix = null; cur = null; };
   const pick = x => { cur = x; fix = { note: "", date: todayISO(), fotos: [], nameF: omName(r), nameK: "" }; drawForm(); };
@@ -620,7 +632,7 @@ function fixDialog(r, p, pre) {
       h("div", { style: "height:10px" }), h("label", {}, "Behoben am"), dt, h("div", { style: "height:10px" }), h("label", {}, "Fotos"), fix.fotos.length ? ph : null, cam, gal, h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" }, h("button", { class: "small", onclick: e => { pb = e.currentTarget; cam.click(); } }, "+ Foto aufnehmen"), h("button", { class: "small", onclick: e => { pb = e.currentTarget; gal.click(); } }, "Aus Galerie")),
       h("div", { style: "height:12px" }), h("label", {}, "Name (" + firmLabel() + ")"), nf, h("div", { style: "height:8px" }), sigField(r, "signF", firmLabel(), fix, drawForm), h("div", { style: "height:12px" }), h("label", {}, "Name (Kunde)"), nk, h("div", { style: "height:8px" }), sigField(r, "signK", "Kunde", fix, drawForm),
       h("div", { class: "acts" }, h("button", { onclick: async () => { await cancelFix(); pre ? m.remove() : drawList(); } }, pre ? "Abbrechen" : "Zurück"), h("button", { class: "primary", onclick: async () => {
-        if (!fix.note.trim()) return toast("Bitte kurz notieren, wie der Mangel behoben wurde"); if (!fix.signF || !fix.signK) return toast("Bitte beide Unterschriften einholen (" + firmLabel() + " und Kunde)");
+        if (!fix.note.trim()) return toast("Bitte kurz notieren, wie der Mangel behoben wurde", "hint"); if (!fix.signF || !fix.signK) return toast("Bitte beide Unterschriften einholen (" + firmLabel() + " und Kunde)", "hint");
         cur.fix = { ...fix, at: new Date().toISOString() }; cur.status = "erledigt"; const done = cur; saveR(r); await flush(); fix = null; m.remove(); render(); fixDone(r, p, done); } }, "Als behoben speichern"))); };
   m = modal([box], true); const closeOrig = m.remove.bind(m); m.remove = () => { cancelFix(); closeOrig(); };
   const first = pre && list.find(x => x.id === pre && x.status !== "erledigt"); first ? pick(first) : drawList();
@@ -644,7 +656,7 @@ async function fixDetail(mg) { // behobener Mangel: Notiz, Fotos, Unterschriften
 }
 function copyPrev(r, p, what) {
   const has = x => (x[what] || []).some(e => e.name), prev = reportsOf(p.id).find(x => x.id !== r.id && x.date < r.date && has(x)) || reportsOf(p.id).find(x => x.id !== r.id && has(x));
-  if (!prev) return toast("Kein früherer Bericht gefunden");
+  if (!prev) return toast("Kein früherer Bericht gefunden", "hint");
   r[what] = prev[what].map(x => ({ ...x, id: uid() })); saveR(r); render(); toast(what === "personal" ? "Personal übernommen" : "Geräte übernommen");
 }
 /* ---------- 6. Fotos und Unterschrift ---------- */
@@ -950,8 +962,8 @@ async function buildBackupZip(password, prog = toast) { // alles in einer ZIP: W
 }
 async function backupZip(btn) { // einzige Sicherungsart: eine ZIP, mit Passwort (AES-256)
   const a = await promptText("Passwort für die Sicherung", "Passwort (mindestens 10 Zeichen)", { password: true, ok: "Weiter", hint: "Ohne dieses Passwort lässt sich die Sicherung nicht öffnen und nicht wiederherstellen. Es kann nicht zurückgesetzt werden. Nimm am besten einen langen Satz." }); if (a == null) return;
-  if (a.length < 10) return toast("Das Passwort braucht mindestens 10 Zeichen");
-  const b = await promptText("Passwort wiederholen", "Passwort", { password: true, ok: "Sichern" }); if (b == null) return; if (a !== b) return toast("Die beiden Passwörter sind verschieden");
+  if (a.length < 10) return toast("Das Passwort braucht mindestens 10 Zeichen", "hint");
+  const b = await promptText("Passwort wiederholen", "Passwort", { password: true, ok: "Sichern" }); if (b == null) return; if (a !== b) return toast("Die beiden Passwörter sind verschieden", "hint");
   try { // erst wenn die Datei wirklich gespeichert/geteilt wurde, gilt die Sicherung als gemacht
     const saved = await withBusy(btn, "Sicherung wird erstellt …", async b => { const zip = await buildBackupZip(a, t => b.set(t)); return await saveFile(CFG.filePrefix + "-Sicherung-" + todayISO() + ".zip", zip); });
     if (saved) { await backupDone(); toast("Sicherung erstellt", true); } else toast("Nicht gespeichert. Die Sicherung wurde abgebrochen.", "warn");
@@ -998,7 +1010,7 @@ function sigFull(r, key, label, obj, done) {
   const close = () => { removeEventListener("resize", size); ov.remove(); document.body.style.overflow = document.querySelector(".modal") ? "" : ""; };
   const ov = h("div", { class: "fs", style: "z-index:60", role: "dialog", "aria-modal": "true", "aria-label": "Unterschrift " + label }, h("div", { style: "padding:10px 12px 0;font-weight:700" }, "Unterschrift: " + label), wrap,
     h("div", { class: "acts" }, h("button", { onclick: close }, "Abbrechen"), h("button", { onclick: () => { strokes = []; dirty = false; paint(); } }, "Neu"),
-      h("button", { class: "primary", onclick: () => { if (!dirty || !strokes.length) return toast("Bitte erst unterschreiben"); o[key] = cv.toDataURL("image/png"); o[key + "At"] = new Date().toISOString(); saveR(r); close(); (done || render)(); toast("Unterschrift gespeichert", true); } }, "Bestätigen")));
+      h("button", { class: "primary", onclick: () => { if (!dirty || !strokes.length) return toast("Bitte erst unterschreiben", "hint"); o[key] = cv.toDataURL("image/png"); o[key + "At"] = new Date().toISOString(); saveR(r); close(); (done || render)(); toast("Unterschrift gespeichert", true); } }, "Bestätigen")));
   document.body.append(ov); document.body.style.overflow = "hidden"; addEventListener("resize", size); size();
 }
 async function viewPhoto(f) { // einziger Ort, an dem gezoomt werden darf. Das Bild kann nie aus dem Sichtfeld geschoben werden.
@@ -1176,7 +1188,7 @@ async function checkUpdate() { // genau eine Abfrage beim Start. Es werden keine
     const a = vn(j.version), b = vn(VERSION); if (a.some((x, i) => x > b[i]) && (a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))))) {
       const t = h("div", { class: "toast", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap", role: "status" }, "Neue Version " + j.version + " verfügbar.");
       const btn = h("button", { class: "small", onclick: async () => { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";
-        try { await applyUpdate(j.version); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; t.firstChild.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; if (!t.classList.contains("warn")) { t.classList.add("warn"); t.prepend(checkIcon(true)); } } } }, "Jetzt aktualisieren");
+        try { await applyUpdate(j.version); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; t.firstChild.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; if (!t.classList.contains("warn")) { t.classList.add("warn"); t.prepend(checkIcon("bad")); } } } }, "Jetzt aktualisieren");
       t.append(btn); document.body.append(t); } } catch (e) { }
 }
 

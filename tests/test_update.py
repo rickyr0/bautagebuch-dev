@@ -29,7 +29,7 @@ def wait_ver(pg, v, tries=60):  # (wait_for_function geht wegen der Sicherheitsr
         except Exception: pass
         pg.wait_for_timeout(250)
 with sync_playwright() as p:
-    b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 390, "height": 844}); pg = ctx.new_page()
+    b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 390, "height": 844}); ctx.set_default_timeout(60000); pg = ctx.new_page()
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_selector("text=Baustellen"); 
     pg.wait_for_timeout(2500)
