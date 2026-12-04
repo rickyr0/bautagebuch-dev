@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.7.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.7.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -211,9 +211,9 @@ async function makeRecovery() {
   const code = newRecCode(), salt = toB64(crypto.getRandomValues(new Uint8Array(16)));
   S.settings.rec = { salt, hash: await pinHash(recNorm(code), salt) }; saveSettings(); await flush();
   await new Promise(res => { let m; const COPY = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6a3 3 0 0 1 3-3h9"/></svg>',
-      DONE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', cpl = h("span", {}, "Code kopieren"); let cpT = null;
-    const cp = h("button", { class: "copybtn", onclick: async () => { try { await navigator.clipboard.writeText(code); setIcon(cp, DONE, true); cpl.textContent = "Kopiert"; cp.classList.remove("pulse"); void cp.offsetWidth; cp.classList.add("pulse"); toast("Code kopiert", true);
-      clearTimeout(cpT); cpT = setTimeout(() => { setIcon(cp, COPY, true); cpl.textContent = "Code kopieren"; }, 2200); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben.", "warn"); } } }, cpl); setIcon(cp, COPY, false);
+      DONE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', cpl = h("span", {}, "Kopieren"); let cpT = null;
+    const cp = h("button", { class: "copybtn", onclick: async () => { try { await navigator.clipboard.writeText(code); setIcon(cp, DONE, true); cpl.textContent = "Kopiert"; cp.classList.remove("pulse"); void cp.offsetWidth; cp.classList.add("pulse");
+      clearTimeout(cpT); cpT = setTimeout(() => { setIcon(cp, COPY, true); cpl.textContent = "Kopieren"; }, 2200); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben.", "warn"); } } }, cpl); setIcon(cp, COPY, false);
     m = modal([h("h2", { style: "margin-bottom:8px" }, "Wiederherstellungscode"), h("p", {}, "Wenn du die PIN vergisst, kommst du nur mit diesem Code wieder in die App, ohne Daten zu verlieren. Schreibe ihn auf oder speichere ihn an einem sicheren Ort, zum Beispiel in einem Passwortmanager. Er wird nur jetzt angezeigt."),
       h("p", { style: "font:700 24px/1.3 monospace;letter-spacing:.06em;text-align:center;margin:14px 0", "aria-label": "Wiederherstellungscode" }, code), h("p", { class: "muted", style: "font-size:13px" }, "Wer den Code hat, kann die App-Sperre aufheben. Gib ihn nicht weiter."),
       h("div", { class: "acts" }, cp, h("button", { class: "primary", onclick: () => { m.remove(); res(); } }, "Habe ich gesichert"))]); });
@@ -504,7 +504,7 @@ async function viewReport() {
   const EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>', EYE_OFF = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
   const sec = (key, title, badge, body, warn) => { r.hidden = r.hidden || {}; const canHide = !NOHIDE.includes(key), eye = h("button", { class: "eye", type: "button" }), det = h("details", { class: "sec" + (r.hidden[key] ? " off" : ""), open: S.open[key] ? true : null, ontoggle: e => { S.open[key] = e.target.open; } });
     const paint = anim => { setIcon(eye, r.hidden[key] ? EYE_OFF : EYE, anim === true); eye.setAttribute("aria-label", r.hidden[key] ? "Im Bericht einblenden" : "Im abgeschlossenen Bericht ausblenden"); det.classList.toggle("off", !!r.hidden[key]); };
-    eye.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); r.hidden[key] = !r.hidden[key]; saveR(r); paint(true); toast(r.hidden[key] ? "„" + title + "“ wird im Bericht und PDF nicht angezeigt" : "„" + title + "“ wird wieder angezeigt"); }); paint();
+    eye.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); r.hidden[key] = !r.hidden[key]; saveR(r); paint(true); toast(r.hidden[key] ? "„" + title + "“ wird im Bericht und PDF nicht angezeigt" : "„" + title + "“ wird wieder angezeigt", "hint"); }); paint();
     det.append(h("summary", {}, h("span", { class: "st" }, title), badge != null && badge !== "" ? h("span", { class: "badge" + (warn ? " warn" : "") }, String(badge)) : null, canHide ? eye : null), h("div", { class: "body" }, body)); return det; };
   const bind = (el, obj, key) => { el.addEventListener("input", () => { obj[key] = el.value; saveR(r); }); return el; };
   const inp = (obj, key, attrs) => bind(h("input", { ...attrs, value: obj[key] ?? "" }), obj, key);

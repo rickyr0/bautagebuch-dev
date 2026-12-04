@@ -64,8 +64,10 @@ label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:0 0
 details.sec{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--ink);border-radius:6px;margin:12px 0}
 details.sec>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;align-items:center;gap:8px;min-height:52px;font:700 19px/1.1 var(--f-display);text-transform:uppercase;letter-spacing:.04em}
 details.sec>summary::-webkit-details-marker{display:none}
-details.sec>summary::after{content:"\25BE";margin-left:4px;font-size:18px}
-details.sec[open]>summary::after{content:"\25B4"}
+/* Pfeil: gezeichneter Winkel, dreht sich weich (nach unten = zu, nach oben = offen). Immer ganz rechts. */
+details.sec>summary::after{content:"";flex:0 0 auto;box-sizing:border-box;width:12px;height:12px;margin:-4px 6px 0 4px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg);transition:transform .22s ease}
+details.sec[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+details.sec>summary:not(:has(.eye))::after{margin-left:auto}
 details.sec .body{padding:0 14px 14px}
 .badge{font:600 13px var(--f-body);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:1px 9px;text-transform:none;letter-spacing:0;color:var(--muted)}
 .badge.warn{color:var(--warn);border-color:var(--warn)}
@@ -107,7 +109,7 @@ details.sec .body{padding:0 14px 14px}
 .modal.closing .box{animation:boxOut .17s ease-in both}
 .modal .box{background:var(--card);border-radius:8px;padding:18px;max-width:440px;width:100%;border:2px solid var(--ink);max-height:92vh;overflow:auto}
 .modal .box.wide{max-width:900px}
-.modal .acts{display:flex;gap:8px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap}
+.modal .acts{display:flex;gap:8px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap}.modal .acts:has(.copybtn){flex-wrap:nowrap}.modal .acts:has(.copybtn)>button{white-space:nowrap;padding-left:14px;padding-right:14px}
 /* Erfolg bestätigen (Runde 3): Haken zeichnet sich in ca. 0,3 s, das Element pulsiert einmal. Nur bei seltenen, besonderen Momenten. */
 @keyframes tickDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes pulseToast{0%{transform:translateX(-50%) scale(.94);opacity:0}30%{opacity:1}55%{transform:translateX(-50%) scale(1.07)}100%{transform:translateX(-50%) scale(1)}}
@@ -124,7 +126,7 @@ details.sec .body{padding:0 14px 14px}
 @keyframes icOut{from{opacity:1;transform:none;filter:blur(0)}to{opacity:0;transform:scale(.55);filter:blur(4px)}}
 .icx{display:inline-grid;place-items:center}.icx .ic{grid-area:1/1;display:grid;place-items:center}
 .icx .ic.in{animation:icIn .2s ease-out both}.icx .ic.out{animation:icOut .2s ease-in both;pointer-events:none}
-button.copybtn{display:inline-flex;align-items:center;gap:8px}
+button.copybtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:132px}/* feste Mindestbreite: kein Springen beim Wechsel Kopieren/Kopiert */
 button.pulse{animation:pulseBox .3s ease-out}
 h2.okh{display:flex;align-items:center;gap:10px}
 h2.okh .ckicon{animation:pulseBox .35s .1s ease-out both}
