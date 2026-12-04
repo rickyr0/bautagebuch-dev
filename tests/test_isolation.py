@@ -51,7 +51,7 @@ with sync_playwright() as p:
     dev_sw = dev.evaluate("navigator.serviceWorker.getRegistration().then(r=>r&&r.scope)")
     check("Service-Worker-Bereiche getrennt", live_sw == LIVE and dev_sw == DEV, (live_sw, dev_sw))
     caches_ = live.evaluate("caches.keys()")
-    check("Eigener Cache-Name in Dev", "bautagebuch-dev-v2" in caches_ and "bautagebuch-v12" in caches_, caches_)
+    check("Eigener Cache-Name in Dev", "bautagebuch-dev-v3" in caches_ and "bautagebuch-v12" in caches_, caches_)
 
     # 5) Dev-App räumt den Cache der Live-App nicht ab (Dev-Update-Aufräumen)
     dev.evaluate("caches.open('bautagebuch-v99-test')")  # fremder Cache der Live-Reihe

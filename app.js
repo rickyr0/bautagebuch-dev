@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.2.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.2.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");

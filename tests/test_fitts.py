@@ -33,6 +33,8 @@ with sync_playwright() as p:
         try: sec.click(timeout=1500)
         except Exception: pass
     check_view(pg, "Einstellungen (alles offen)")
+    rb = pg.evaluate("[...document.querySelectorAll('.back')].map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)]})")
+    print("OK    " if all(w==h for w,h in rb) else "FEHLER", "Runde Knöpfe sind wirklich rund (Breite = Höhe)", rb); ok &= all(w==h for w,h in rb)
     print("OK    " if not errs else "FEHLER", "Keine JavaScript-Fehler", errs or ""); ok &= not errs
     pg.evaluate("indexedDB.deleteDatabase('bautagebuch-dev')"); b.close()
 print("\nALLES GUT" if ok else "\nES GIBT FEHLER"); sys.exit(0 if ok else 1)
