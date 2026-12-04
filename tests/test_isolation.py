@@ -51,7 +51,7 @@ with sync_playwright() as p:
     dev_sw = dev.evaluate("navigator.serviceWorker.getRegistration().then(r=>r&&r.scope)")
     check("Service-Worker-Bereiche getrennt", live_sw == LIVE and dev_sw == DEV, (live_sw, dev_sw))
     caches_ = live.evaluate("caches.keys()")
-    check("Eigener Cache-Name in Dev", "bautagebuch-dev-v3" in caches_ and "bautagebuch-v12" in caches_, caches_)
+    check("Eigener Cache-Name in Dev", "bautagebuch-dev-v4" in caches_ and "bautagebuch-v12" in caches_, caches_)
 
     # 5) Dev-App räumt den Cache der Live-App nicht ab (Dev-Update-Aufräumen)
     dev.evaluate("caches.open('bautagebuch-v99-test')")  # fremder Cache der Live-Reihe
@@ -67,36 +67,36 @@ with sync_playwright() as p:
     # 7) Sicherung aus Live erstellen -> in Dev einlesen -> Live unverändert
     live.get_by_role("button", name="Einstellungen").click()
     live.get_by_role("button", name="Sicherung erstellen").click()
-    live.fill("#pt-in", "testpasswort-123456"); live.locator(".modal").get_by_role("button", name="Weiter", exact=True).click()
-    live.fill("#pt-in", "testpasswort-123456")
-    with live.expect_download(timeout=30000) as d: live.locator(".modal").get_by_role("button", name="Sichern", exact=True).click()
+    live.fill(".modal:not(.closing) #pt-in", "testpasswort-123456"); live.locator(".modal:not(.closing)").get_by_role("button", name="Weiter", exact=True).click()
+    live.fill(".modal:not(.closing) #pt-in", "testpasswort-123456")
+    with live.expect_download(timeout=30000) as d: live.locator(".modal:not(.closing)").get_by_role("button", name="Sichern", exact=True).click()
     path = os.path.join(tempfile.mkdtemp(), d.value.suggested_filename); d.value.save_as(path)
     check("Live-Sicherung heißt wie bisher", os.path.basename(path).startswith("Bautagebuch-Sicherung-"), os.path.basename(path))
     dev.reload(); dev.wait_for_selector("text=Baustellen")
     dev.get_by_role("button", name="Einstellungen").click()
     dev.set_input_files("input[type=file][accept*='zip'], input[type=file]:not([accept*='image'])", path)
-    dev.fill("#pt-in", "testpasswort-123456"); dev.locator(".modal").get_by_role("button", name="Öffnen", exact=True).click()
-    dev.locator(".modal").get_by_role("button", name="Einlesen", exact=True).click(); dev.wait_for_timeout(1200)
+    dev.fill(".modal:not(.closing) #pt-in", "testpasswort-123456"); dev.locator(".modal:not(.closing)").get_by_role("button", name="Öffnen", exact=True).click()
+    dev.locator(".modal:not(.closing)").get_by_role("button", name="Einlesen", exact=True).click(); dev.wait_for_timeout(1200)
     check("Dev hat nach dem Einlesen 2 Baustellen", idb_count(dev, "bautagebuch-dev", "projects") == 2)
     check("Live weiterhin 1 Baustelle", idb_count(dev, "bautagebuch", "projects") == 1)
 
     # 8) Dev-Sicherung heißt anders
     dev.get_by_role("button", name="Sicherung erstellen").click()
-    dev.fill("#pt-in", "testpasswort-123456"); dev.locator(".modal").get_by_role("button", name="Weiter", exact=True).click()
-    dev.fill("#pt-in", "testpasswort-123456")
-    with dev.expect_download(timeout=30000) as d2: dev.locator(".modal").get_by_role("button", name="Sichern", exact=True).click()
+    dev.fill(".modal:not(.closing) #pt-in", "testpasswort-123456"); dev.locator(".modal:not(.closing)").get_by_role("button", name="Weiter", exact=True).click()
+    dev.fill(".modal:not(.closing) #pt-in", "testpasswort-123456")
+    with dev.expect_download(timeout=30000) as d2: dev.locator(".modal:not(.closing)").get_by_role("button", name="Sichern", exact=True).click()
     check("Dev-Sicherung heißt Bautagebuch-DEV-Sicherung-…", d2.value.suggested_filename.startswith("Bautagebuch-DEV-Sicherung-"), d2.value.suggested_filename)
 
     # 9) 'Alle Daten löschen' in Dev lässt Live in Ruhe
     dev.get_by_role("button", name="Alle Daten löschen", exact=True).click()
-    dev.locator(".modal").get_by_role("button", name="Weiter", exact=True).click(); dev.locator(".modal").get_by_role("button", name="Alles löschen", exact=True).click(); dev.wait_for_timeout(800)
+    dev.locator(".modal:not(.closing)").get_by_role("button", name="Weiter", exact=True).click(); dev.locator(".modal:not(.closing)").get_by_role("button", name="Alles löschen", exact=True).click(); dev.wait_for_timeout(800)
     check("Dev leer nach Löschen", idb_count(dev, "bautagebuch-dev", "projects") == 0)
     check("Live-Daten nach Dev-Löschen noch da", idb_count(dev, "bautagebuch", "projects") == 1)
 
     # 10) Umgekehrt: Live löschen lässt Dev in Ruhe
     new_project(dev, "DEV-Baustelle-2")
     live.reload(); live.wait_for_selector("text=Baustellen"); live.get_by_role("button", name="Einstellungen").click()
-    live.get_by_role("button", name="Alle Daten löschen", exact=True).click(); live.locator(".modal").get_by_role("button", name="Weiter", exact=True).click(); live.locator(".modal").get_by_role("button", name="Alles löschen", exact=True).click(); live.wait_for_timeout(800)
+    live.get_by_role("button", name="Alle Daten löschen", exact=True).click(); live.locator(".modal:not(.closing)").get_by_role("button", name="Weiter", exact=True).click(); live.locator(".modal:not(.closing)").get_by_role("button", name="Alles löschen", exact=True).click(); live.wait_for_timeout(800)
     check("Live leer nach Löschen", idb_count(live, "bautagebuch", "projects") == 0)
     check("Dev-Daten nach Live-Löschen noch da", idb_count(live, "bautagebuch-dev", "projects") == 1)
 

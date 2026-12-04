@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.2.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.3.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -62,7 +62,18 @@ function linkify(text) { // Telefonnummern antippbar machen
   out.push(text.slice(last)); return out;
 }
 function toast(msg) { const t = h("div", { class: "toast", role: "status" }, msg); document.body.append(t); setTimeout(() => t.remove(), 3200); }
-function modal(content, wide) { const m = h("div", { class: "modal", role: "dialog", "aria-modal": "true" }, h("div", { class: "box" + (wide ? " wide" : "") }, content)); document.body.append(m); return m; }
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* Dialog: Der Hintergrund wird sanft abgedunkelt und leicht unscharf, der Dialog schiebt kurz herein.
+   Beim Schließen läuft das rückwärts (ca. 0,17 s). Wer m.remove() aufruft, merkt davon nichts: das Element
+   bekommt erst die Klasse "closing" und wird danach wirklich entfernt. Mit dataset.nofade (z. B. beim Sperren)
+   oder bei "Bewegung reduzieren" verschwindet es sofort. */
+function modal(content, wide) {
+  const m = h("div", { class: "modal", role: "dialog", "aria-modal": "true" }, h("div", { class: "box" + (wide ? " wide" : "") }, content));
+  const real = m.remove.bind(m);
+  m.remove = () => { if (m.classList.contains("closing")) return; if (m.dataset.nofade || reducedMotion()) return real();
+    m.classList.add("closing"); m.setAttribute("aria-hidden", "true"); setTimeout(real, 170); };
+  document.body.append(m); return m;
+}
 function ask(text, ok = "Löschen", danger = true) {
   return new Promise(res => { let m; const close = v => { m.remove(); res(v); };
     m = modal([h("p", { style: "margin:0;font-weight:600" }, text), h("div", { class: "acts" }, h("button", { onclick: () => close(false) }, "Abbrechen"), h("button", { class: danger ? "danger" : "primary", onclick: () => close(true) }, ok))]); });
@@ -208,7 +219,7 @@ async function removePin() {
   S.settings.pin = null; S.settings.rec = null; S.settings.faceId = null; saveSettings(); await flush(); toast("App-Sperre ist aus"); render();
 }
 const lockMs = () => Math.max(1, Number(S.settings && S.settings.lockMin) || 1) * 60000;
-function lockNow() { if (!S.settings || !S.settings.pin || S.locked) return; flush(); document.querySelectorAll(".modal,.fs").forEach(e => e.remove()); document.body.style.overflow = ""; S.locked = true; render(); }
+function lockNow() { if (!S.settings || !S.settings.pin || S.locked) return; flush(); document.querySelectorAll(".modal,.fs").forEach(e => { e.dataset.nofade = "1"; e.remove(); }); document.body.style.overflow = ""; S.locked = true; render(); }
 function autoLockCheck() { if (S.settings && S.settings.pin && S.hiddenAt && Date.now() - S.hiddenAt > lockMs()) lockNow(); S.hiddenAt = null; }
 let pinFails = 0, pinWait = 0;
 function viewLock() {

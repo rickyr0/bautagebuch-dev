@@ -16,7 +16,7 @@ with sync_playwright() as p:
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(DEV); pg.wait_for_selector("text=Baustellen")
     check_view(pg, "Startseite")
-    pg.get_by_text("+ Neue Baustelle").click(); pg.fill("#pf-name", "Testbaustelle"); check_view(pg, "Dialog Neue Baustelle")
+    pg.get_by_text("+ Neue Baustelle").click(); pg.fill("#pf-name", "Testbaustelle"); pg.wait_for_timeout(450); check_view(pg, "Dialog Neue Baustelle")
     pg.get_by_role("button", name="Speichern").click(); expect(pg.get_by_text("Testbaustelle").first).to_be_visible(); pg.wait_for_timeout(800)
     pg.get_by_text("Testbaustelle").first.click(); pg.wait_for_selector("text=Berichte (0)"); check_view(pg, "Baustelle (Tabs)")
     pg.get_by_role("button", name="+ Bericht für heute").click(); pg.wait_for_timeout(800)
