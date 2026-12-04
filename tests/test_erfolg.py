@@ -42,6 +42,12 @@ def run(reduce):
         pg.evaluate("(r=>{r.signBL='%s';saveR(r);render()})(S.reports[0])" % PNG); pg.wait_for_timeout(300)
         pg.get_by_role("button", name="Abschließen", exact=True).click(); pg.locator(".modal:not(.closing)").get_by_role("button", name="Abschließen", exact=True).click()
         pg.wait_for_selector(".toast.ok"); check(tag + "Bericht abschließen: Erfolgsmeldung", "Bericht abgeschlossen" in pg.locator(".toast.ok").inner_text())
+        # Fehlermeldungen sind Warnungen (rotes Kreuz)
+        pg.evaluate("toast('PDF fehlgeschlagen: Test', 'warn')"); check(tag + "Warnung: rotes Kreuz, Rolle 'alert'", pg.locator(".toast.warn .ckicon.bad").count() == 1 and pg.locator(".toast[role=alert]").count() == 1)
+        import re, os
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app.js"), encoding="utf-8").read()
+        plain = re.findall(r'toast\("[^"]*(?:fehlgeschlagen|nicht möglich|nicht verfügbar|Falsche|beschädigt)[^;]*?\);', src)
+        check(tag + f"Alle {len(plain)} Fehlermeldungen im Code sind Warnungen", len(plain) >= 10 and all('"warn"' in x for x in plain), [x for x in plain if '"warn"' not in x])
         check(tag + "Keine JavaScript-Fehler", not errs, errs)
         pg.evaluate("indexedDB.deleteDatabase('bautagebuch-dev')"); b.close()
 run(False); run(True)

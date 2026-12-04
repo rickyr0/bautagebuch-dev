@@ -34,6 +34,10 @@ with sync_playwright() as p:
     with pg.expect_download(timeout=10000): pass
     pg.wait_for_selector(".toast.ok", timeout=3000); check("PDF: Bestätigung 'PDF erstellt' mit Haken", "PDF erstellt" in txt(pg, ".toast.ok"), txt(pg, ".toast.ok"))
     check("PDF: danach Knopf wieder normal ('PDF')", wait_gone(pg, ".bar button.busy") and pg.locator(".bar button", has_text="PDF").first.is_enabled() and txt(pg, ".bar button") .strip() == "PDF", txt(pg, ".bar button"))
+    # PDF: Teilen-Fenster abgebrochen -> Warnung
+    pg.evaluate("document.querySelectorAll('.toast').forEach(e=>e.remove()); window.__sf0 = saveFile; window.saveFile = async () => false")
+    btn.click(); pg.wait_for_selector(".toast.warn", timeout=5000); check("PDF abgebrochen: Warnung mit rotem Kreuz", "PDF wurde abgebrochen" in (txt(pg, ".toast.warn") or "") and pg.locator(".toast.ok").count() == 0, txt(pg, ".toast.warn"))
+    pg.evaluate("(()=>{window.saveFile = window.__sf0; return 0})()"); pg.wait_for_timeout(300)
     # Doppeltipp -> nur ein Download
     n = {"d": 0}; pg.on("download", lambda d: n.__setitem__("d", n["d"] + 1))
     btn.dblclick(); pg.wait_for_timeout(2500); check("PDF: Doppeltipp erzeugt nur eine Datei", n["d"] == 1, n)
@@ -91,11 +95,11 @@ with sync_playwright() as p:
     pg.evaluate("(()=>{window.__sf = saveFile; window.saveFile = async () => { await new Promise(r => setTimeout(r, 700)); return false; };})()")
     backup(None); pg.wait_for_selector("button.busy", timeout=4000); lab = txt(pg, "button.busy")
     check("Sicherung: Fortschritt am Knopf", "Sicherung" in lab or "Bericht" in lab or "verschlüsselt" in lab, lab)
-    pg.wait_for_selector(".toast", timeout=15000); t = txt(pg, ".toast")
+    pg.wait_for_selector(".toast.warn", timeout=15000); t = txt(pg, ".toast.warn") or ""
     check("Sicherung abgebrochen: KEINE Erfolgsmeldung, sondern Warnung mit rotem Kreuz", "Nicht gespeichert" in t and pg.locator(".toast.ok").count() == 0 and pg.locator(".toast.warn .ckicon.bad").count() == 1, t)
     check("Sicherung abgebrochen: 'letzte Sicherung' bleibt unverändert", pg.evaluate("S.settings.lastBackup") is None, pg.evaluate("S.settings.lastBackup"))
     # (b) echt gespeichert
-    pg.evaluate("window.saveFile = async () => true"); pg.get_by_role("button", name="Sicherung erstellen").click()
+    pg.evaluate("(()=>{window.saveFile = async () => true; return 0})()"); pg.get_by_role("button", name="Sicherung erstellen").click()
     pg.fill(".modal:not(.closing) #pt-in", "testpasswort-123456"); pg.locator(".modal:not(.closing)").get_by_role("button", name="Weiter", exact=True).click()
     pg.fill(".modal:not(.closing) #pt-in", "testpasswort-123456"); pg.locator(".modal:not(.closing)").get_by_role("button", name="Sichern", exact=True).click()
     pg.wait_for_selector(".toast.ok", timeout=15000); check("Sicherung gespeichert: Erfolgsmeldung mit Haken", "Sicherung erstellt" in txt(pg, ".toast.ok"))

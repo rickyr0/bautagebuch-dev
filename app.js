@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.6.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.6.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -141,7 +141,7 @@ const pending = new Map(); let saveTimer = null;
 function queueSave(store, obj) { pending.set(store + ":" + obj.id, [store, obj]); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 500); }
 async function flush() {
   for (const [k, [store, obj]] of [...pending]) { pending.delete(k); obj.updated = new Date().toISOString();
-    try { await DB.put(store, obj); } catch (e) { toast("Speichern fehlgeschlagen. Ist der Speicher voll?"); } }
+    try { await DB.put(store, obj); } catch (e) { toast("Speichern fehlgeschlagen. Ist der Speicher voll?", "warn"); } }
 }
 const saveR = r => queueSave("reports", r), saveP = p => queueSave("projects", p), saveSettings = () => queueSave("kv", S.settings);
 addEventListener("pagehide", flush);
@@ -201,14 +201,14 @@ function newRecCode() { const b = crypto.getRandomValues(new Uint8Array(12)); le
 async function makeRecovery() {
   const code = newRecCode(), salt = toB64(crypto.getRandomValues(new Uint8Array(16)));
   S.settings.rec = { salt, hash: await pinHash(recNorm(code), salt) }; saveSettings(); await flush();
-  await new Promise(res => { let m; const cp = h("button", { onclick: async () => { try { await navigator.clipboard.writeText(code); toast("Code kopiert", true); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben."); } } }, "Code kopieren");
+  await new Promise(res => { let m; const cp = h("button", { onclick: async () => { try { await navigator.clipboard.writeText(code); toast("Code kopiert", true); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben.", "warn"); } } }, "Code kopieren");
     m = modal([h("h2", { style: "margin-bottom:8px" }, "Wiederherstellungscode"), h("p", {}, "Wenn du die PIN vergisst, kommst du nur mit diesem Code wieder in die App, ohne Daten zu verlieren. Schreibe ihn auf oder speichere ihn an einem sicheren Ort, zum Beispiel in einem Passwortmanager. Er wird nur jetzt angezeigt."),
       h("p", { style: "font:700 24px/1.3 monospace;letter-spacing:.06em;text-align:center;margin:14px 0", "aria-label": "Wiederherstellungscode" }, code), h("p", { class: "muted", style: "font-size:13px" }, "Wer den Code hat, kann die App-Sperre aufheben. Gib ihn nicht weiter."),
       h("div", { class: "acts" }, cp, h("button", { class: "primary", onclick: () => { m.remove(); res(); } }, "Habe ich gesichert"))]); });
 }
 async function newRecoveryWithPin() {
   const a = await promptText("Neuer Wiederherstellungscode", "Aktuelle PIN", { password: true, numeric: true }); if (a == null) return;
-  if (await pinHash(a, S.settings.pin.salt) !== S.settings.pin.hash) return toast("Falsche PIN"); await makeRecovery(); render();
+  if (await pinHash(a, S.settings.pin.salt) !== S.settings.pin.hash) return toast("Falsche PIN", "warn"); await makeRecovery(); render();
 }
 /* Face ID / Touch ID über den Browser (WebAuthn). Die Prüfung macht das Betriebssystem. Es werden keine Daten gesendet. */
 const bioAvail = async () => !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false));
@@ -238,7 +238,7 @@ function forgotPin() {
 }
 async function removePin() {
   const a = await promptText("App-Sperre ausschalten", "Aktuelle PIN", { password: true, numeric: true }); if (a == null) return;
-  if (await pinHash(a, S.settings.pin.salt) !== S.settings.pin.hash) return toast("Falsche PIN");
+  if (await pinHash(a, S.settings.pin.salt) !== S.settings.pin.hash) return toast("Falsche PIN", "warn");
   S.settings.pin = null; S.settings.rec = null; S.settings.faceId = null; saveSettings(); await flush(); toast("App-Sperre ist aus"); render();
 }
 const lockMs = () => Math.max(1, Number(S.settings && S.settings.lockMin) || 1) * 60000;
@@ -423,7 +423,7 @@ function viewStats(p) {
     ...wk.map(k => h("tr", {}, h("td", {}, k.replace("-", " ")), h("td", { class: "n" }, String(st.weeks[k].days)), h("td", { class: "n" }, fmtH(st.weeks[k].std)))))) : h("div", { class: "empty" }, "Keine Berichte."));
   box.append(h("div", { style: "margin-top:14px" }, h("button", { disabled: !names.length, onclick: () => {
     const rows = [["Datum", "Name", "Obermonteur", "Stunden"]]; st.rs.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(r => (r.personal || []).forEach(x => rows.push([r.date, x.name, x.om ? "ja" : "", x.std])));
-    saveFile("Stundenzettel " + nav.month + ".csv", new Blob(["﻿" + rows.map(r => r.map(csvCell).join(";")).join("\r\n")], { type: "text/csv" })); } }, "Stundenzettel als CSV")));
+    saveFile("Stundenzettel " + nav.month + ".csv", new Blob(["﻿" + rows.map(r => r.map(csvCell).join(";")).join("\r\n")], { type: "text/csv" })).then(saved => { if (saved) toast("Tabelle erstellt", true); else toast("Nicht gespeichert. Der Export wurde abgebrochen.", "warn"); }); } }, "Stundenzettel als CSV")));
   return box;
 }
 
@@ -614,7 +614,7 @@ function fixDialog(r, p, pre) {
     const dt = h("input", { type: "date", value: fix.date, "aria-label": "Datum" }); dt.addEventListener("input", () => { fix.date = dt.value; });
     const nf = h("input", { value: fix.nameF, "aria-label": "Name " + firmLabel(), placeholder: "Name" }); nf.addEventListener("input", () => { fix.nameF = nf.value; }); const nk = h("input", { value: fix.nameK, "aria-label": "Name Kunde", placeholder: "Name" }); nk.addEventListener("input", () => { fix.nameK = nk.value; });
     const cam = h("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none", onchange: e => add([...e.target.files]) }), gal = h("input", { type: "file", accept: "image/*", multiple: true, style: "display:none", onchange: e => add([...e.target.files]) }); let pb = null;
-    const add = async files => { if (!files.length) return; const bz = busyOn(pb, "Foto 1 von " + files.length + " …"); let i = 0, okc = 0; for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); fix.fotos.push(id); okc++; } catch (e) { toast("Foto konnte nicht gespeichert werden"); } } await loadPhotos(fix.fotos); bz.off(); drawForm(); if (files.length > 1 && okc === files.length) toast(okc + " Fotos gespeichert", true); };
+    const add = async files => { if (!files.length) return; const bz = busyOn(pb, "Foto 1 von " + files.length + " …"); let i = 0, okc = 0; for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); fix.fotos.push(id); okc++; } catch (e) { toast("Foto konnte nicht gespeichert werden", "warn"); } } await loadPhotos(fix.fotos); bz.off(); drawForm(); if (files.length > 1 && okc === files.length) toast(okc + " Fotos gespeichert", true); };
     const ph = h("div", { class: "gal" }, ...fix.fotos.map(id => h("button", { class: "gal-i", type: "button", "aria-label": "Foto ansehen", onclick: () => viewPhoto({ id }) }, h("img", { src: PU[id] || "", alt: "Foto der Behebung" }))));
     box.replaceChildren(h("h2", { style: "margin-bottom:6px" }, "Mangel beheben"), h("p", { style: "font-weight:700;margin:0 0 10px" }, cur.text), h("label", {}, "Wie wurde der Mangel behoben?"), note, S.settings.diktat && SR ? h("div", { style: "margin-top:6px" }, micBtn(note, fix, "note", r)) : null,
       h("div", { style: "height:10px" }), h("label", {}, "Behoben am"), dt, h("div", { style: "height:10px" }), h("label", {}, "Fotos"), fix.fotos.length ? ph : null, cam, gal, h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" }, h("button", { class: "small", onclick: e => { pb = e.currentTarget; cam.click(); } }, "+ Foto aufnehmen"), h("button", { class: "small", onclick: e => { pb = e.currentTarget; gal.click(); } }, "Aus Galerie")),
@@ -631,7 +631,7 @@ function fixDone(r, p, mg) { // nach dem Beheben: PDFs anbieten. Das Speichern b
     h("button", { class: "primary", style: "width:100%;margin-bottom:8px", onclick: e => pdfReport(r, p, e.currentTarget) }, "Bericht als PDF speichern"), h("button", { style: "width:100%", onclick: e => pdfFix(r, p, mg, e.currentTarget) }, "Nur die Behebung als PDF speichern"),
     h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Schließen"))]);
 }
-async function pdfFix(r, p, mg, btn) { try { await withBusy(btn, "PDF wird erstellt …", async () => { if (await saveFile("Mängelbehebung " + fmtDate(mg.fix.date || r.date).replace(/\./g, "-") + " " + safeName(p.name) + ".pdf", await buildFixPdf(r, p, mg))) toast("PDF erstellt", true); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message); } }
+async function pdfFix(r, p, mg, btn) { try { await withBusy(btn, "PDF wird erstellt …", async () => { if (await saveFile("Mängelbehebung " + fmtDate(mg.fix.date || r.date).replace(/\./g, "-") + " " + safeName(p.name) + ".pdf", await buildFixPdf(r, p, mg))) toast("PDF erstellt", true); else toast("Nicht gespeichert. Das PDF wurde abgebrochen.", "warn"); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message, "warn"); } }
 async function fixDetail(mg) { // behobener Mangel: Notiz, Fotos, Unterschriften
   const f = mg.fix || {}; await loadPhotos(f.fotos || []); let m;
   m = modal([h("h2", { style: "margin-bottom:6px" }, "Behobener Mangel"), h("p", { style: "font-weight:700;margin:0 0 6px" }, mg.text), h("p", { class: "muted", style: "font-size:13px;margin:0 0 10px" }, "Gemeldet im Bericht vom " + fmtDate(mg.date) + (f.date ? " · behoben am " + fmtDate(f.date) : "")),
@@ -657,7 +657,7 @@ function shrink(file, max, q, type = "image/jpeg") { // Neu zeichnen entfernt EX
 async function addPhotos(r, files, btn) {
   if (!files.length) return; const bz = busyOn(btn, "Foto 1 von " + files.length + " …"); let ok = 0, i = 0;
   for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); r.fotos.push({ id, note: "", tag: "Fortschritt", time: new Date().toISOString() }); ok++; }
-    catch (e) { toast("Foto konnte nicht gespeichert werden: " + (e.message || e.name)); } }
+    catch (e) { toast("Foto konnte nicht gespeichert werden: " + (e.message || e.name), "warn"); } }
   saveR(r); await flush(); bz.off(); S.open.fotos = true; render(); if (files.length > 1 && ok === files.length) toast(ok + " Fotos gespeichert", true);
 }
 async function annotate(f, r) {
@@ -676,7 +676,7 @@ async function annotate(f, r) {
 /* ---------- 7. Wetter (freiwillig) und Diktat (freiwillig) ---------- */
 function wmo(c) { if (c === 0) return "Sonnig"; if (c <= 2) return "Heiter"; if (c === 3) return "Bewölkt"; if (c === 45 || c === 48) return "Nebel"; if (c >= 95) return "Gewitter"; if (c >= 80 && c <= 82) return "Schauer"; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "Schnee"; return "Regen"; }
 async function fetchWeather(r, btn) { // Daten des Deutschen Wetterdienstes (DWD), geliefert über die freie Schnittstelle api.brightsky.dev. Nur für Orte in Deutschland.
-  if (!navigator.onLine) return toast("Kein Netz. Wetter bitte von Hand eintragen.");
+  if (!navigator.onLine) return toast("Kein Netz. Wetter bitte von Hand eintragen.", "warn");
   if (!(await ask("Dein ungefährer Standort (auf etwa 1 km gerundet) und das Datum werden jetzt an api.brightsky.dev geschickt, um DWD-Wetterdaten zu holen. Das funktioniert nur in Deutschland. Fortfahren?", "Abrufen", false))) return;
   const bz = busyOn(btn, "Standort wird bestimmt …");
   navigator.geolocation.getCurrentPosition(async pos => {
@@ -693,8 +693,8 @@ async function fetchWeather(r, btn) { // Daten des Deutschen Wetterdienstes (DWD
       if (cond) r.weather.cond = cond; if (tv.length) { r.weather.tmin = String(Math.round(Math.min(...tv))); r.weather.tmax = String(Math.round(Math.max(...tv))); }
       if (wv.length) { const w = wv.reduce((a, b) => a + b, 0) / wv.length; r.weather.wind = (w < 20 ? "schwach" : w < 40 ? "mäßig" : w < 60 ? "stark" : "Sturm") + " (Ø " + Math.round(w) + " km/h)"; }
       saveR(r); render(); toast("Wetter eingetragen (Quelle: DWD)", true);
-    } catch (e) { toast("Wetter-Abruf fehlgeschlagen: " + e.message); } finally { bz.off(); }
-  }, err => { bz.off(); toast("Standort nicht verfügbar: " + err.message); }, { timeout: 12000, maximumAge: 600000 });
+    } catch (e) { toast("Wetter-Abruf fehlgeschlagen: " + e.message, "warn"); } finally { bz.off(); }
+  }, err => { bz.off(); toast("Standort nicht verfügbar: " + err.message, "warn"); }, { timeout: 12000, maximumAge: 600000 });
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
 let SRI = null; // iOS: dieselbe Aufnahme-Instanz immer wieder verwenden. Neue Instanzen liefern dort nach dem ersten Stopp oft nichts mehr.
@@ -709,7 +709,7 @@ function dictate(onText, onDone, idle = "Diktieren", cls = "small") { // läuft,
   const begin = (retry) => { const x = SRI || (SRI = new SR()); rec = x; x.lang = "de-DE"; x.continuous = true; x.interimResults = true; x.maxAlternatives = 1;
     x.onstart = () => { starting = false; label(); };
     x.onresult = e => { fails = 0; starting = false; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (e.results[i].isFinal) { pend = ""; if (t) { n++; label(); onText(t); } } else { pend = t; label(); } } };
-    x.onerror = ev => { if (ev.error === "no-speech" || ev.error === "aborted") return; active = false; toast("Diktat nicht möglich: " + ev.error); };
+    x.onerror = ev => { if (ev.error === "no-speech" || ev.error === "aborted") return; active = false; toast("Diktat nicht möglich: " + ev.error, "warn"); };
     x.onend = () => { ended = true; flushPend(); if (active && fails++ < 8) setTimeout(() => { if (active) begin(0); }, 250); else finish(); }; // iOS beendet die Aufnahme zwischendurch: neu starten
     try { ended = false; x.start(); } catch (e) { ended = true; if (!retry) { try { x.abort(); } catch (q) { } setTimeout(() => { if (active) begin(1); }, 300); } else finish(); } };
   b.addEventListener("click", () => { if (stopping) return; if (active) { stop(); return; } if (!ended) return; active = true; starting = true; n = 0; fails = 0; document.addEventListener("visibilitychange", vis); label(); begin(0); });
@@ -955,28 +955,28 @@ async function backupZip(btn) { // einzige Sicherungsart: eine ZIP, mit Passwort
   try { // erst wenn die Datei wirklich gespeichert/geteilt wurde, gilt die Sicherung als gemacht
     const saved = await withBusy(btn, "Sicherung wird erstellt …", async b => { const zip = await buildBackupZip(a, t => b.set(t)); return await saveFile(CFG.filePrefix + "-Sicherung-" + todayISO() + ".zip", zip); });
     if (saved) { await backupDone(); toast("Sicherung erstellt", true); } else toast("Nicht gespeichert. Die Sicherung wurde abgebrochen.", "warn");
-  } catch (e) { console.error(e); toast("Sicherung fehlgeschlagen: " + e.message); }
+  } catch (e) { console.error(e); toast("Sicherung fehlgeschlagen: " + e.message, "warn"); }
 }
 async function importBackup(file) {
   try {
     const head = new Uint8Array(await file.slice(0, 2).arrayBuffer()); let o, photos = [], zipSrc = null;
     let zpw = null;
     if (head[0] === 0x50 && head[1] === 0x4b) { zipSrc = file; if (await zipIsEncrypted(file)) { zpw = await promptText("Sicherung entschlüsseln", "Passwort", { password: true, ok: "Öffnen" }); if (zpw == null) return; } } // ZIP
-    else { const t = JSON.parse(await file.text()); if (t.enc && t.kind === "zip") { const pw = await promptText("Sicherung entschlüsseln", "Passwort", { password: true, ok: "Öffnen" }); if (pw == null) return; try { zipSrc = new Blob([await decryptBytes(t, pw)]); } catch (e) { return toast("Falsches Passwort oder beschädigte Datei"); } } }
+    else { const t = JSON.parse(await file.text()); if (t.enc && t.kind === "zip") { const pw = await promptText("Sicherung entschlüsseln", "Passwort", { password: true, ok: "Öffnen" }); if (pw == null) return; try { zipSrc = new Blob([await decryptBytes(t, pw)]); } catch (e) { return toast("Falsches Passwort oder beschädigte Datei", "warn"); } } }
     if (zipSrc) {
-      let z; try { z = await zipRead(zipSrc, zpw); } catch (e) { return toast(e.message === "PASSWORD" ? "Falsches Passwort oder beschädigte Datei" : "Einlesen fehlgeschlagen: " + e.message); } const j = z["bautagebuch-daten.json"] || z["Sicherung/bautagebuch-daten.json"]; if (!j) return toast("In dieser ZIP-Datei fehlen die Wiederherstellungsdaten");
+      let z; try { z = await zipRead(zipSrc, zpw); } catch (e) { return toast(e.message === "PASSWORD" ? "Falsches Passwort oder beschädigte Datei" : "Einlesen fehlgeschlagen: " + e.message); } const j = z["bautagebuch-daten.json"] || z["Sicherung/bautagebuch-daten.json"]; if (!j) return toast("In dieser ZIP-Datei fehlen die Wiederherstellungsdaten", "warn");
       o = JSON.parse(new TextDecoder().decode(j)); for (const [n, d] of Object.entries(z)) { const m = /^(?:Fotos|Bilder)\/.*_(f[a-z0-9]+)\.jpg$/.exec(n); if (m) photos.push({ id: m[1], blob: new Blob([d], { type: "image/jpeg" }) }); }
     } else {
       o = JSON.parse(await file.text());
-      if (o.enc) { const pw = await promptText("Sicherung entschlüsseln", "Passwort", { password: true, ok: "Öffnen" }); if (pw == null) return; try { o = JSON.parse(await decryptText(o, pw)); } catch (e) { return toast("Falsches Passwort oder beschädigte Datei"); } }
+      if (o.enc) { const pw = await promptText("Sicherung entschlüsseln", "Passwort", { password: true, ok: "Öffnen" }); if (pw == null) return; try { o = JSON.parse(await decryptText(o, pw)); } catch (e) { return toast("Falsches Passwort oder beschädigte Datei", "warn"); } }
       photos = (o.photos || []).map(f => ({ id: f.id, blob: dataToBlob(f.data) }));
     }
-    if (!o.reports || !o.projects) return toast("Das ist keine Bautagebuch-Sicherung");
+    if (!o.reports || !o.projects) return toast("Das ist keine Bautagebuch-Sicherung", "warn");
     if (!(await ask("Sicherung einlesen? Es sind " + o.projects.length + " Baustellen und " + o.reports.length + " Berichte enthalten. Einträge mit gleicher Kennung werden überschrieben, alles andere bleibt.", "Einlesen", false))) return;
     for (const p of o.projects) await DB.put("projects", p); for (const r of o.reports) await DB.put("reports", migrate(r)); for (const f of photos) await DB.put("photos", f);
     if (o.settings) { const keep = { pin: S.settings.pin, lastBackup: S.settings.lastBackup }; await DB.put("kv", { ...o.settings, ...keep, id: "settings" }); }
     Object.keys(PU).forEach(k => { URL.revokeObjectURL(PU[k]); delete PU[k]; }); await loadAll(); applyTheme(); toast("Sicherung eingelesen", true); render();
-  } catch (e) { toast("Einlesen fehlgeschlagen: " + e.message); }
+  } catch (e) { toast("Einlesen fehlgeschlagen: " + e.message, "warn"); }
 }
 
 /* ---------- 6b. Unterschrift (Vollbild), Foto-Ansicht mit Zoom, Diktat ---------- */
@@ -1133,13 +1133,13 @@ function reportHTML(r, p) { // Dokumentansicht. Fotos und Unterschriften bleiben
     '<p class="m"><small>Erstellt ' + esc(fmtDT(r.created)) + (r.lockedAt ? ", abgeschlossen " + esc(fmtDT(r.lockedAt)) : "") + ".</small></p>";
 }
 async function pdfReport(r, p, btn) { // echte PDF-Datei. Auf dem iPhone öffnet sich das Teilen-Menü (Drucken, Sichern, Senden)
-  try { await withBusy(btn, "PDF wird erstellt …", async () => { await flush(); const blob = await buildReportPdf(r, p); if (await saveFile("Bautagebuch " + r.date + " " + safeName(p.name) + ".pdf", blob)) toast("PDF erstellt", true); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message); }
+  try { await withBusy(btn, "PDF wird erstellt …", async () => { await flush(); const blob = await buildReportPdf(r, p); if (await saveFile("Bautagebuch " + r.date + " " + safeName(p.name) + ".pdf", blob)) toast("PDF erstellt", true); else toast("Nicht gespeichert. Das PDF wurde abgebrochen.", "warn"); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message, "warn"); }
 }
 function exportCSV(p) {
   const rows = [["Datum", "Wetter", "Arbeitsbeginn", "Arbeitsende", "Personal (Std.)", "Personenstunden", "Geräte", "Leistungen", "Material", "Zählerstände", "Anmerkungen", "Anordnungen", "Mängel offen", "Mängel gesamt", "Fotos", "Abgeschlossen"]];
   reportsOf(p.id).slice().reverse().forEach(r => rows.push([r.date, wLabel(r.weather), r.von, r.bis, (r.personal || []).map(x => x.name + " " + (x.std || "")).join(", "), (r.personal || []).reduce((a, x) => a + (num(x.std) || 0), 0), (r.geraete || []).map(x => x.name).join(", "), leistungenList(r).join("; "),
     (r.lieferungen || []).map(x => x.text + (x.nr ? " LS " + x.nr : "")).join(", "), (r.zaehler || []).map(x => x.nr + (x.typ ? " (" + x.typ + ")" : "") + ": " + x.stand + " " + (x.einheit || "")).join(", "), r.besonderes, r.anordnungen, (r.maengel || []).filter(m => m.status !== "erledigt").length, (r.maengel || []).length, (r.fotos || []).length, r.locked ? "ja" : "nein"]));
-  saveFile("Bautagebuch " + safeName(p.name) + ".csv", new Blob(["﻿" + rows.map(r => r.map(csvCell).join(";")).join("\r\n")], { type: "text/csv" }));
+  saveFile("Bautagebuch " + safeName(p.name) + ".csv", new Blob(["﻿" + rows.map(r => r.map(csvCell).join(";")).join("\r\n")], { type: "text/csv" })).then(saved => { if (saved) toast("Tabelle erstellt", true); else toast("Nicht gespeichert. Der Export wurde abgebrochen.", "warn"); });
 }
 /* ---------- Zoom sperren (außer in der Foto-Ansicht) und Update-Hinweis ---------- */
 ["gesturestart", "gesturechange", "gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault())); // iOS: Zwei-Finger-Zoom
@@ -1176,7 +1176,7 @@ async function checkUpdate() { // genau eine Abfrage beim Start. Es werden keine
     const a = vn(j.version), b = vn(VERSION); if (a.some((x, i) => x > b[i]) && (a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))))) {
       const t = h("div", { class: "toast", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap", role: "status" }, "Neue Version " + j.version + " verfügbar.");
       const btn = h("button", { class: "small", onclick: async () => { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";
-        try { await applyUpdate(j.version); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; t.firstChild.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; } } }, "Jetzt aktualisieren");
+        try { await applyUpdate(j.version); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; t.firstChild.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; if (!t.classList.contains("warn")) { t.classList.add("warn"); t.prepend(checkIcon(true)); } } } }, "Jetzt aktualisieren");
       t.append(btn); document.body.append(t); } } catch (e) { }
 }
 
