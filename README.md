@@ -27,3 +27,12 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 
 ## Tests
 `tests/serve.sh <Live-Ordner> <Dev-Ordner>` startet einen lokalen Server, der beide Apps wie auf GitHub Pages ausliefert. `python3 -I tests/test_isolation.py` prüft dann, dass Live und Dev sich nicht stören.
+
+## Wischen und Gummiband (ab 0.8.0)
+- Nach rechts wischen = zurück: die Seite folgt dem Finger, darunter erscheint die vorherige Seite.
+- Auf der Startseite nach links wischen = Einstellungen werden hereingezogen.
+- Auf der Startseite herunterziehen = nach Update suchen (eine Abfrage von version.json, keine Daten werden gesendet).
+- Gummiband: am oberen/unteren Rand gibt die Seite nach und federt zurück. Auch im Foto-Zoom am Bildrand.
+- Bei „Bewegung reduzieren“ gibt es keine Bewegung, nur die Schnellwisch-Entscheidung.
+- Code: Abschnitt „Wischen mit dem Finger“ in app.js, CSS „Runde 7“ in index.html.
+- Tests: tests/test_wischen.py, tests/test_foto_gummi.py, tests/test_sperre.py

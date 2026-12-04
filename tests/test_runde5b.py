@@ -15,12 +15,12 @@ with sync_playwright() as p:
     check("alle Pfeile gleich gross", len({(i[1], i[2]) for i in info}) == 1)
     # rechte Kante des Pfeils: Position ueber Summary-Breite und padding pruefen via Screenshot-Pixel nicht noetig: Pfeilbox rechts = Summary rechts - padding - margin-right
     pg.screenshot(path="/tmp/report.png")
-    # Weiche Drehung
+    # Pfeil ohne Animation: springt sofort auf die andere Seite
     d = pg.locator("details.sec").first; s = d.locator("summary")
     t0 = pg.evaluate("getComputedStyle(document.querySelector('details.sec>summary'),'::after').transform")
-    s.click(); pg.wait_for_timeout(90); tm = pg.evaluate("getComputedStyle(document.querySelector('details.sec>summary'),'::after').transform"); pg.wait_for_timeout(400); t1 = pg.evaluate("getComputedStyle(document.querySelector('details.sec>summary'),'::after').transform")
-    check("Pfeil dreht weich (Zwischenstand != Anfang und != Ende)", tm not in (t0, t1) and t0 != t1, (t0, tm, t1))
-    pg.screenshot(path="/tmp/report_open.png")
+    tr = pg.evaluate("getComputedStyle(document.querySelector('details.sec>summary'),'::after').transitionDuration")
+    s.click(); pg.wait_for_timeout(30); t1 = pg.evaluate("getComputedStyle(document.querySelector('details.sec>summary'),'::after').transform")
+    check("Pfeil: keine Animation, wechselt sofort", tr in ("0s", "") and t0 != t1, (tr, t0, t1))
     # Auge-Hinweis
     pg.locator("button.eye").first.click(); pg.wait_for_timeout(300)
     check("Auge: Hinweis im Hint-Stil", pg.locator(".toast .ckicon.hint").count() == 1 or pg.locator(".toast.hint").count() == 1, pg.locator(".toast").first.get_attribute("class"))

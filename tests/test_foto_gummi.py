@@ -1,0 +1,20 @@
+"""Runde 7: Foto-Zoom: am Rand gibt das Bild gummiartig nach und federt zurück.
+Vorher tests/serve.sh. Aufruf: python3 -I tests/test_foto_gummi.py (braucht Pillow)"""
+from PIL import Image; Image.new("RGB", (1600, 1200), (200, 120, 40)).save("/tmp/p.jpg")
+import re
+exec(open(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "test_wischen.py")).read().split("with sync_playwright")[0])
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=mk(b); setup(pg)
+    pg.get_by_role("button", name="+ Bericht für heute").click(); pg.wait_for_timeout(800)
+    pg.locator("summary:has-text('Fotos')").click(); pg.wait_for_timeout(200)
+    pg.locator("input[type=file]").first.set_input_files("/tmp/p.jpg"); pg.wait_for_timeout(2500)
+    pg.locator(".photo img").first.click(); pg.wait_for_selector(".fs.photo"); pg.wait_for_timeout(300)
+    box=pg.locator(".fs.photo .stage").bounding_box(); cx=box["x"]+box["width"]/2; cy=box["y"]+box["height"]/2
+    pg.mouse.click(cx,cy); pg.mouse.click(cx,cy); pg.wait_for_timeout(500)
+    tr=lambda: pg.evaluate("document.querySelector('.fs.photo img').style.transform")
+    print("zoomed", tr())
+    pg.mouse.move(cx-100,cy); pg.mouse.down()
+    for i in range(1,31): pg.mouse.move(cx-100+i*10,cy)
+    pg.wait_for_timeout(50); dr = tr(); print("drag", dr)
+    pg.mouse.up(); pg.wait_for_timeout(100); print("mid", tr()); pg.wait_for_timeout(500)
+    af = tr(); fx = lambda t: float(re.search(r"translate3d\(([-\d.]+)px", t).group(1)); check("Foto am Rand: gibt nach (Überhang 0 < x < 40)", 0 < fx(dr) < 40, dr); check("Foto federt danach exakt an den Rand zurück", fx(af) == 0, af); check("keine JavaScript-Fehler", not pg.errs, pg.errs); print("ALLE OK" if ok else "FEHLER VORHANDEN")

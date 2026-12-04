@@ -65,7 +65,7 @@ details.sec{background:var(--card);border:1px solid var(--line);border-left:6px 
 details.sec>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;align-items:center;gap:8px;min-height:52px;font:700 19px/1.1 var(--f-display);text-transform:uppercase;letter-spacing:.04em}
 details.sec>summary::-webkit-details-marker{display:none}
 /* Pfeil: gezeichneter Winkel, dreht sich weich (nach unten = zu, nach oben = offen). Immer ganz rechts. */
-details.sec>summary::after{content:"";flex:0 0 auto;box-sizing:border-box;width:12px;height:12px;margin:-4px 6px 0 4px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg);transition:transform .22s ease}
+details.sec>summary::after{content:"";flex:0 0 auto;box-sizing:border-box;width:12px;height:12px;margin:-4px 6px 0 4px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg)}
 details.sec[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
 details.sec>summary:not(:has(.eye))::after{margin-left:auto}
 details.sec .body{padding:0 14px 14px}
@@ -185,6 +185,20 @@ button,.btn{border-radius:12px;border-width:1.5px}input,textarea,select{border-r
 .eye{margin-left:auto;width:var(--tap-s);min-width:var(--tap-s);height:var(--tap-s);min-height:var(--tap-s);padding:0;border:0;background:none;display:grid;place-items:center;color:var(--ink)}
 details.sec summary .st{flex:0 1 auto}details.sec.off summary .st{text-decoration:line-through;opacity:.55}details.sec.off summary .eye{opacity:.6}
 .om{min-width:52px;font-weight:700}.om.on{background:var(--ink);color:var(--bg)}.doc h3{font-size:14px;margin:14px 0 4px}
+
+/* Runde 7: Wischen mit dem Finger (Seite folgt dem Finger), Gummiband, Herunterziehen = Update suchen */
+#app.sw>div>*{transform:translateX(var(--sx,0px));will-change:transform}
+#app.sw.sy>div>*:not(header.top):not(.bar){transform:translateY(var(--sy,0px))}
+#app.sw.sy>div>header.top,#app.sw.sy>div>.bar{transform:none}
+.swl{position:fixed;inset:0;overflow:hidden;background:var(--bg);will-change:transform}
+.swl.prev{z-index:-1}.swl.next{z-index:10;overflow:auto;box-shadow:-10px 0 28px rgba(0,0,0,.28)}
+.swin{max-width:780px;margin:0 auto;padding:0 16px calc(100px + env(safe-area-inset-bottom))}
+.swpage{position:fixed;inset:0;z-index:-1;background:var(--bg);box-shadow:-10px 0 28px rgba(0,0,0,.28);will-change:transform}
+.ptr{position:fixed;left:0;right:0;height:44px;z-index:-1;display:flex;align-items:center;justify-content:center;gap:10px;font:700 15px/1 var(--f-body);color:var(--ink);pointer-events:none}
+.ptr .ptr-i{width:11px;height:11px;box-sizing:border-box;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s ease}
+.ptr.arm .ptr-i{transform:rotate(-135deg) translate(-2px,-2px)}
+.ptr.busy .ptr-i{width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;transform:none;animation:spin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.ptr .ptr-i{transition:none}.ptr.busy .ptr-i{animation:none}}
 </style>
 </head>
 <body>

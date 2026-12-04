@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.7.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.8.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -202,7 +202,7 @@ async function setPin() {
   if (!/^\d{4,}$/.test(a)) return toast("Die PIN braucht mindestens 4 Ziffern", "hint");
   const b = await promptText("PIN wiederholen", "PIN", { password: true, numeric: true, ok: "Speichern" }); if (b == null) return;
   if (a !== b) return toast("Die beiden PINs sind verschieden", "hint");
-  const salt = toB64(crypto.getRandomValues(new Uint8Array(16))); S.settings.pin = { salt, hash: await pinHash(a, salt) }; saveSettings(); await flush(); toast("App-Sperre ist an", true); render(); await makeRecovery();
+  const salt = toB64(crypto.getRandomValues(new Uint8Array(16))); S.settings.pin = { salt, hash: await pinHash(a, salt) }; saveSettings(); await flush(); toast("App-Sperre ist an", true); render(); await makeRecovery(); render(); /* neu zeichnen: sonst steht noch „kein Wiederherstellungscode“ da */
 }
 /* Wiederherstellungscode: einzige Möglichkeit, eine vergessene PIN zu umgehen (ohne Datenverlust). Gespeichert wird nur ein Hash. */
 const REC_AL = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", recNorm = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -239,19 +239,19 @@ async function wipeAll() { for (const st of ["projects", "reports", "photos", "k
 function forgotPin() {
   let m; const inp = h("input", { id: "rc", autocomplete: "off", autocapitalize: "characters", placeholder: "XXXX-XXXX-XXXX", "aria-label": "Wiederherstellungscode" }), msg = h("p", { class: "muted", role: "alert" }, "");
   const useCode = async () => { if (!S.settings.rec) { msg.textContent = "Für diese Sperre wurde kein Code erstellt."; return; } if (Date.now() < pinWait) { msg.textContent = "Bitte kurz warten und erneut versuchen."; return; }
-    if (await pinHash(recNorm(inp.value), S.settings.rec.salt) === S.settings.rec.hash) { S.settings.pin = null; S.settings.rec = null; S.settings.faceId = null; saveSettings(); await flush(); S.locked = false; m.remove(); toast("App-Sperre ist aus. Du kannst sie in den Einstellungen neu einrichten."); render(); }
+    if (await pinHash(recNorm(inp.value), S.settings.rec.salt) === S.settings.rec.hash) { S.settings.pin = null; S.settings.rec = null; S.settings.faceId = null; saveSettings(); await flush(); S.locked = false; m.remove(); toast("App-Sperre ist aus. Du kannst sie in den Einstellungen neu einrichten.", "hint"); render(); }
     else { pinFails++; msg.textContent = "Der Code stimmt nicht."; if (pinFails >= 5) { pinWait = Date.now() + 30000; pinFails = 0; msg.textContent = "Zu viele Versuche. 30 Sekunden Pause."; } } };
   m = modal([h("h2", { style: "margin-bottom:8px" }, "PIN vergessen"), h("label", { for: "rc" }, "Wiederherstellungscode"), inp, msg, h("button", { class: "primary", style: "width:100%", onclick: useCode }, "Mit Code entsperren"),
     h("hr", { style: "margin:16px 0" }), h("p", { class: "muted", style: "font-size:13px" }, "Kein Code mehr? Dann bleibt nur, alle Daten auf diesem Gerät zu löschen und neu zu starten. Danach kannst du eine Sicherung einlesen."),
     h("button", { class: "danger", style: "width:100%", onclick: async () => { if (!(await ask("Alle Baustellen, Berichte und Fotos auf diesem Gerät löschen und die Sperre zurücksetzen?", "Weiter"))) return; if (!(await ask("Letzte Rückfrage: Wirklich alles löschen? Das geht nicht rückgängig, außer du hast eine Sicherung.", "Alles löschen"))) return;
-      await wipeAll(); S.locked = false; m.remove(); toast("Alles gelöscht. Die App-Sperre ist aus."); go("home"); } }, "Alle Daten löschen und neu starten"),
+      await wipeAll(); S.locked = false; m.remove(); toast("Alles gelöscht. Die App-Sperre ist aus.", "hint"); go("home"); } }, "Alle Daten löschen und neu starten"),
     h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Abbrechen"))]);
   setTimeout(() => inp.focus(), 50);
 }
 async function removePin() {
   const a = await promptText("App-Sperre ausschalten", "Aktuelle PIN", { password: true, numeric: true }); if (a == null) return;
   if (await pinHash(a, S.settings.pin.salt) !== S.settings.pin.hash) return toast("Falsche PIN", "warn");
-  S.settings.pin = null; S.settings.rec = null; S.settings.faceId = null; saveSettings(); await flush(); toast("App-Sperre ist aus"); render();
+  S.settings.pin = null; S.settings.rec = null; S.settings.faceId = null; saveSettings(); await flush(); toast("App-Sperre ist aus", "hint"); render();
 }
 const lockMs = () => Math.max(1, Number(S.settings && S.settings.lockMin) || 1) * 60000;
 function lockNow() { if (!S.settings || !S.settings.pin || S.locked) return; flush(); document.querySelectorAll(".modal,.fs").forEach(e => { e.dataset.nofade = "1"; e.remove(); }); document.body.style.overflow = ""; S.locked = true; render(); }
@@ -410,7 +410,7 @@ function pickDate(p) {
     const d = i.value; if (!d) return; m.remove(); const ex = S.reports.find(r => r.projectId === p.id && r.date === d); ex ? go("report", p.id, ex.id) : newReport(p, d); } }, "Öffnen"))]);
 }
 function newReport(p, date) {
-  const r = { kind: "report", id: "r" + uid(), projectId: p.id, date, weather: { cond: "", tmin: "", tmax: "", wind: "" }, von: "07:00", bis: "16:00", personal: [], geraete: [], leistungen: [{ id: uid(), text: "" }, { id: uid(), text: "" }, { id: uid(), text: "" }], lieferungen: [], zaehler: [],
+  const r = { kind: "report", id: "r" + uid(), projectId: p.id, date, weather: { cond: "", tmin: "", tmax: "", wind: "" }, von: "07:00", bis: "16:00", personal: [], geraete: [], leistungen: [{ id: uid(), text: "" }], lieferungen: [], zaehler: [],
     pruef: { geraet: "", netz: "TN-S", pruefer: S.settings.name || "", rows: [] }, besonderes: "", anordnungen: "", maengel: [], fotos: [], signBL: null, signAG: null, locked: false, created: new Date().toISOString() };
   S.reports.push(r); saveR(r); flush().then(() => go("report", p.id, r.id));
 }
@@ -532,7 +532,7 @@ async function viewReport() {
   const ger = h("div"); r.geraete.forEach((x, i) => ger.append(h("div", { class: "row" }, fld("Gerät / Maschine", pickInput(r, x, "name", "Gerät auswählen", () => projGeraete(p.id), { ph: "Gerät wählen", label: "Gerät" })), fld("Std.", inp(x, "std", { type: "number", inputmode: "decimal", step: "0.25", "aria-label": "Stunden" }), "sm"), del(r.geraete, i))));
   root.append(sec("geraete", "Geräte und Maschinen", r.geraete.length || "", h("div", {}, ger, empty(r.geraete, "Keine Geräte eingetragen."), h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, add(r.geraete, { name: "", std: "" }, "+ Gerät"), h("button", { class: "small", onclick: () => copyPrev(r, p, "geraete") }, "Geräte vom letzten Bericht")))));
 
-  while (r.leistungen.length < 3) r.leistungen.push({ id: uid(), text: "" });
+  while (r.leistungen.length < 1) r.leistungen.push({ id: uid(), text: "" });
   const lei = h("div"); r.leistungen.forEach((x, i) => { const t = pickInput(r, x, "text", "Tätigkeit auswählen", taetigkeiten, { ph: "Tätigkeit wählen", label: "Tätigkeit " + (i + 1), onchange: v => { if (v && !taetigkeiten().some(o => o.toLowerCase() === v.toLowerCase())) { (S.settings.eigeneTaetigkeiten = S.settings.eigeneTaetigkeiten || []).push(v); saveSettings(); } } });
     lei.append(h("div", { class: "row" }, h("div", { class: "grow" }, t), r.leistungen.length > 1 ? del(r.leistungen, i) : null)); });
   root.append(sec("leistungen", "Ausgeführte Leistungen", leistungenList(r).length || "", h("div", {}, lei, add(r.leistungen, { text: "" }, "+ Tätigkeit"), h("p", { class: "muted", style: "font-size:13px" }, "Neue Tätigkeiten merkt sich die App nur auf diesem Gerät."), S.settings.diktat && SR ? h("div", {}, h("p", { class: "muted", style: "font-size:13px;margin:6px 0 4px" }, "Diktat fügt eine neue Tätigkeit hinzu:"), micAdd(r)) : null)));
@@ -1016,17 +1016,20 @@ function sigFull(r, key, label, obj, done) {
 async function viewPhoto(f) { // einziger Ort, an dem gezoomt werden darf. Das Bild kann nie aus dem Sichtfeld geschoben werden.
   let sc = 1, tx = 0, ty = 0, lastTap = 0, d0 = 0, s0 = 1, last = null; const pts = new Map(), img = h("img", { src: PU[f.id], alt: f.note || "Foto", draggable: "false" }), stage = h("div", { class: "stage" }, img);
   const geo = () => { const sw = stage.clientWidth, sh = stage.clientHeight, iw = img.clientWidth, ih = img.clientHeight; return { sw, sh, iw, ih, l0: (sw - iw) / 2, t0: (sh - ih) / 2 }; };
-  const apply = () => { const g = geo(); if (sc <= 1) { sc = 1; tx = 0; ty = 0; } else { const w = g.iw * sc, hh = g.ih * sc;
-      tx = w > g.sw ? Math.min(-g.l0, Math.max(g.sw - w - g.l0, tx)) : (g.sw - w) / 2 - g.l0; ty = hh > g.sh ? Math.min(-g.t0, Math.max(g.sh - hh - g.t0, ty)) : (g.sh - hh) / 2 - g.t0; }
-    img.style.transform = "translate3d(" + tx + "px," + ty + "px,0) scale(" + sc + ")"; };
+  const clampT = () => { const g = geo(), w = g.iw * sc, hh = g.ih * sc; return [w > g.sw ? Math.min(-g.l0, Math.max(g.sw - w - g.l0, tx)) : (g.sw - w) / 2 - g.l0, hh > g.sh ? Math.min(-g.t0, Math.max(g.sh - hh - g.t0, ty)) : (g.sh - hh) / 2 - g.t0]; };
+  const draw = (x, y) => { img.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + sc + ")"; };
+  const apply = elastic => { if (sc <= 1) { sc = 1; tx = 0; ty = 0; } const [cx, cy] = clampT();
+    if (elastic === true && !reduceMotion()) { const ox = tx - cx, oy = ty - cy; draw(cx + Math.sign(ox) * rubber(Math.abs(ox), 120), cy + Math.sign(oy) * rubber(Math.abs(oy), 120)); return; } // Gummiband am Rand
+    tx = cx; ty = cy; draw(tx, ty); };
+  const settle = () => { const [cx, cy] = clampT(); if (sc <= 1 || (cx === tx && cy === ty) || reduceMotion()) return apply(); const x0 = tx, y0 = ty; tween(0, 1, 300, easeBack, k => { tx = x0 + (cx - x0) * k; ty = y0 + (cy - y0) * k; draw(tx, ty); }, () => apply()); }; // federt zurück
   const zoomTo = (ns, cx, cy) => { const g = geo(), b = stage.getBoundingClientRect(), px = cx - b.left - g.l0, py = cy - b.top - g.t0; ns = Math.min(8, Math.max(1, ns)); tx = px - (px - tx) * ns / sc; ty = py - (py - ty) * ns / sc; sc = ns; apply(); };
   stage.addEventListener("pointerdown", e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY];
     if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); s0 = sc; }
     else if (pts.size === 1) { const t = Date.now(); if (t - lastTap < 300) zoomTo(sc > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = t; } });
   stage.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2) { const [a, b] = [...pts.values()]; zoomTo(s0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (d0 || 1), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
-    else if (sc > 1 && last) { tx += e.clientX - last[0]; ty += e.clientY - last[1]; apply(); } last = [e.clientX, e.clientY]; });
-  const up = e => { pts.delete(e.pointerId); last = null; if (pts.size === 1) last = [...pts.values()][0]; }; stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+    else if (sc > 1 && last) { tx += e.clientX - last[0]; ty += e.clientY - last[1]; apply(true); } last = [e.clientX, e.clientY]; });
+  const up = e => { pts.delete(e.pointerId); last = null; if (pts.size === 1) last = [...pts.values()][0]; if (pts.size === 0) settle(); }; stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
   const close = () => { ov.remove(); document.body.style.overflow = ""; };
   const ov = h("div", { class: "fs photo", role: "dialog", "aria-modal": "true", "aria-label": "Foto" }, stage, f.note ? h("p", { style: "color:#fff;padding:0 12px;margin:6px 0" }, f.note) : null, h("div", { class: "acts" }, h("button", { class: "primary", onclick: close }, "Schließen")));
   document.body.append(ov); document.body.style.overflow = "hidden";
@@ -1157,10 +1160,70 @@ function exportCSV(p) {
 ["gesturestart", "gesturechange", "gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault())); // iOS: Zwei-Finger-Zoom
 document.addEventListener("touchmove", e => { if (e.touches.length > 1 && !e.target.closest(".fs.photo")) e.preventDefault(); }, { passive: false });
 let _lt = 0; document.addEventListener("touchend", e => { const n = Date.now(); if (n - _lt < 350 && !e.target.closest(".fs.photo") && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) e.preventDefault(); _lt = n; }, { passive: false });
-let _sx = null, _sy = 0, _st = null; // Wischen nach rechts = zurück
-document.addEventListener("touchstart", e => { if (e.touches.length !== 1) { _sx = null; return; } _sx = e.touches[0].clientX; _sy = e.touches[0].clientY; _st = e.target; }, { passive: true });
-document.addEventListener("touchend", e => { if (_sx == null) return; const t = e.changedTouches[0], dx = t.clientX - _sx, dy = t.clientY - _sy; _sx = null;
-  if (dx > 90 && Math.abs(dy) < 60 && dx > 2 * Math.abs(dy) && !document.querySelector(".fs,.modal") && !(_st && _st.closest && _st.closest("input,textarea,select,canvas,.chips"))) { const b = document.querySelector("header.top .back"); if (b) b.click(); } }, { passive: true });
+/* ---------- Wischen mit dem Finger: zurück (nach rechts), Einstellungen (nach links, nur Startseite), Gummiband, Herunterziehen = Update suchen ----------
+   Die Seite folgt dem Finger. Beim Loslassen rastet sie ein oder federt zurück. Bei "Bewegung reduzieren" gibt es keine Bewegung: nur Schnellwisch-Entscheidung. */
+const easeOut = k => 1 - Math.pow(1 - k, 3), easeBack = k => 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); // easeBack: federt leicht über das Ziel hinaus
+function tween(from, to, ms, ease, step, done) { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / ms); step(from + (to - from) * ease(k)); if (k < 1) requestAnimationFrame(f); else if (done) done(); }; requestAnimationFrame(f); }
+const rubber = (d, dim) => d <= 0 ? 0 : dim * (1 - 1 / (0.8 * d / dim + 1)); // Gummiband: je weiter gezogen, desto zäher
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let G = null; // die laufende Wischbewegung
+function swPreview() { // die Seite, auf die "zurück" führt (nur anzeigen, nichts wird geändert)
+  try { const v = nav.view; if (S.locked) return null;
+    if (v === "project" || v === "maengel" || v === "settings") return viewHome();
+    if (v === "privacy") return viewSettings();
+    if (v === "report") return nav.from === "maengel" ? viewMaengelAll() : (proj(nav.pid) ? viewProject() : null);
+  } catch (e) { } return null;
+}
+function swEnd() { if (!G) return; $app.classList.remove("sw", "sy"); $app.style.removeProperty("--sx"); $app.style.removeProperty("--sy"); [G.prev, G.page, G.next, G.ptr].forEach(e => e && e.remove()); G = null; }
+function swApply() { if (!G) return; const W = G.W;
+  if (G.mode === "back") { $app.style.setProperty("--sx", G.x + "px"); G.page.style.transform = "translateX(" + G.x + "px)"; G.prev.style.transform = "translateX(" + (-0.3 * W + 0.3 * G.x) + "px)"; }
+  else if (G.mode === "next") { $app.style.setProperty("--sx", 0.3 * G.x + "px"); G.next.style.transform = "translateX(" + (W + G.x) + "px)"; }
+  else { $app.style.setProperty("--sy", G.y + "px"); if (G.ptr) { const arm = G.y >= 56; G.ptr.style.opacity = Math.min(1, G.y / 40); if (!G.busy) { G.ptr.querySelector(".ptr-t").textContent = arm ? "Loslassen zum Suchen" : "Nach Update suchen"; G.ptr.classList.toggle("arm", arm); } } }
+}
+function swStart(mode) {
+  G.mode = mode; G.W = innerWidth; if (reduceMotion()) return; $app.classList.add("sw");
+  if (mode === "back") { const el = swPreview(); G.prev = h("div", { class: "swl prev" }, h("div", { class: "swin" }, el)); G.page = h("div", { class: "swpage" }); document.body.append(G.prev, G.page); }
+  else if (mode === "next") { G.next = h("div", { class: "swl next" }, h("div", { class: "swin" }, viewSettings())); document.body.append(G.next); }
+  else { $app.classList.add("sy"); const hd = $app.querySelector("header.top"); if (nav.view === "home" && hd) { G.ptr = h("div", { class: "ptr", style: "top:" + (hd.getBoundingClientRect().bottom + 8) + "px" }, h("span", { class: "ptr-i" }), h("span", { class: "ptr-t" }, "Nach Update suchen")); document.body.append(G.ptr); } }
+  G.x = 0; G.y = 0; swApply();
+}
+async function manualUpdateCheck() { // Herunterziehen auf der Startseite: genau eine Abfrage von version.json (keine Daten werden gesendet)
+  const st = await checkUpdate();
+  if (st === "none") toast("Du hast die neueste Version (" + VERSION + ")", true);
+  else if (st === "error") toast("Update-Suche nicht möglich. Bitte Netz prüfen.", "warn");
+}
+const swBlocked = t => document.querySelector(".fs,.modal") || S.locked || (t && t.closest && t.closest("canvas,textarea,.noswipe"));
+const swBlockH = t => !!(t && t.closest && t.closest("input,select,.chips")); // beim Wischen nach der Seite nicht über Feldern und Chips-Leisten
+document.addEventListener("touchstart", e => { if (G && G.busy) return; if (e.touches.length !== 1 || swBlocked(e.target)) { G = e.touches.length > 1 ? null : { mode: "none" }; if (e.touches.length > 1) swEnd(); return; }
+  const t = e.touches[0]; G = { mode: null, blockH: swBlockH(e.target), x0: t.clientX, y0: t.clientY, t0: performance.now(), lastT: performance.now(), lastX: t.clientX, v: 0, W: innerWidth }; }, { passive: true });
+document.addEventListener("touchmove", e => { if (!G || G.busy || G.mode === "none" || e.touches.length !== 1) return; const t = e.touches[0], dx = t.clientX - G.x0, dy = t.clientY - G.y0;
+  if (!G.mode) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+    const atTop = window.scrollY <= 0, atBottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+    if (Math.abs(dx) > 1.4 * Math.abs(dy)) { if (G.blockH) { G.mode = "none"; return; } if (dx > 0 && document.querySelector("header.top .back")) swStart("back"); else if (dx < 0 && nav.view === "home") swStart("next"); else { G.mode = "none"; return; } }
+    else if (Math.abs(dy) > 1.2 * Math.abs(dx) && ((dy > 0 && atTop) || (dy < 0 && atBottom))) { swStart("pull"); G.dir = dy > 0 ? 1 : -1; if (reduceMotion()) { G.dy = dy; return; } }
+    else { G.mode = "none"; return; } }
+  if (e.cancelable) e.preventDefault(); const n = performance.now();
+  if (G.mode === "back" || G.mode === "next") { G.v = (t.clientX - G.lastX) / Math.max(1, n - G.lastT); G.lastX = t.clientX; G.lastT = n; if (reduceMotion()) { G.dx = dx; return; } G.x = G.mode === "back" ? Math.max(0, dx) : Math.min(0, dx); }
+  else { G.dy = dy; if (reduceMotion()) return; const d = (dy * G.dir > 0) ? Math.abs(dy) : 0; G.y = G.dir * rubber(d, 240); }
+  swApply(); }, { passive: false });
+const swCancel = () => { if (G && G.mode && G.mode !== "none") { if (G.page || G.next || G.ptr || $app.classList.contains("sw")) tween(G.mode === "pull" ? G.y : G.x, 0, 300, G.mode === "pull" ? easeBack : easeOut, v => { if (G) { if (G.mode === "pull") G.y = v; else G.x = v; swApply(); } }, swEnd); else swEnd(); } else G = null; };
+document.addEventListener("touchcancel", swCancel, { passive: true });
+document.addEventListener("touchend", e => { if (!G || G.busy) return; const g = G; if (!g.mode || g.mode === "none") { G = null; return; }
+  const W = g.W, rm = reduceMotion();
+  if (g.mode === "back") { const commit = rm ? (g.dx > 90) : (g.x > W * 0.33 || (g.v > 0.45 && g.x > 50)); const b = document.querySelector("header.top .back");
+    if (!commit || !b) return rm ? (G = null) : swCancel();
+    if (rm) { G = null; b.click(); return; }
+    tween(g.x, W, 200, easeOut, v => { g.x = v; swApply(); }, () => { const t0 = renderToken; b.click(); if (renderToken !== t0) swEnd(); else tween(g.x, 0, 220, easeOut, v => { g.x = v; swApply(); }, swEnd); }); }
+  else if (g.mode === "next") { const commit = rm ? (g.dx < -90) : (g.x < -W * 0.33 || (g.v < -0.45 && g.x < -50));
+    if (!commit) return rm ? (G = null) : swCancel();
+    if (rm) { G = null; go("settings"); return; }
+    tween(g.x, -W, 200, easeOut, v => { g.x = v; swApply(); }, () => { go("settings"); swEnd(); }); }
+  else { const arm = nav.view === "home" && g.dir > 0 && (rm ? g.dy > 110 : g.y >= 56);
+    if (!arm) return rm ? (G = null) : swCancel();
+    if (rm) { G = null; manualUpdateCheck(); return; }
+    g.busy = true; g.ptr.classList.remove("arm"); g.ptr.classList.add("busy"); g.ptr.querySelector(".ptr-t").textContent = "Suche Update …";
+    tween(g.y, 56, 200, easeOut, v => { g.y = v; swApply(); }, async () => { const t0 = performance.now(); await manualUpdateCheck(); const w = 700 - (performance.now() - t0); if (w > 0) await new Promise(r => setTimeout(r, w));
+      tween(g.y, 0, 300, easeBack, v => { g.y = v; swApply(); }, swEnd); }); } }, { passive: true });
 /* ---------- Updates: nur auf Knopfdruck ----------
    Die App läuft immer auf dem Datei-Stand, auf den sie "gepinnt" ist (Cache + Eintrag "pin", siehe sw.js).
    Eine neue Version erscheint nur als Hinweis. Erst "Jetzt aktualisieren" lädt alle neuen Dateien und stellt um.
@@ -1183,13 +1246,14 @@ async function applyUpdate(version) {
   for (const k of await caches.keys()) if (k.startsWith(CFG.cachePrefix) && k !== name && k !== META_CACHE) await caches.delete(k);
   location.reload();
 }
-async function checkUpdate() { // genau eine Abfrage beim Start. Es werden keine Daten gesendet, nur version.json von dieser App geladen
-  try { const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (!res.ok) return; const j = await res.json(); const vn = s => String(s).split(".").map(Number);
-    const a = vn(j.version), b = vn(VERSION); if (a.some((x, i) => x > b[i]) && (a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))))) {
-      const t = h("div", { class: "toast", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap", role: "status" }, "Neue Version " + j.version + " verfügbar.");
-      const btn = h("button", { class: "small", onclick: async () => { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";
-        try { await applyUpdate(j.version); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; t.firstChild.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; if (!t.classList.contains("warn")) { t.classList.add("warn"); t.prepend(checkIcon("bad")); } } } }, "Jetzt aktualisieren");
-      t.append(btn); document.body.append(t); } } catch (e) { }
+async function checkUpdate() { // eine Abfrage von version.json (beim Start und beim Herunterziehen). Es werden keine Daten gesendet. Gibt "new", "none" oder "error" zurück
+  try { const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (!res.ok) return "error"; const j = await res.json(); const vn = s => String(s).split(".").map(Number);
+    const a = vn(j.version), b = vn(VERSION); if (!(a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))))) return "none";
+    if (document.querySelector(".toast.upd")) return "new"; // Hinweis steht schon da
+    const t = h("div", { class: "toast upd", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap", role: "status" }, "Neue Version " + j.version + " verfügbar.");
+    const btn = h("button", { class: "small", onclick: async () => { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";
+      try { await applyUpdate(j.version); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; t.firstChild.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; if (!t.classList.contains("warn")) { t.classList.add("warn"); t.prepend(checkIcon("bad")); } } } }, "Jetzt aktualisieren");
+    t.append(btn); document.body.append(t); return "new"; } catch (e) { return "error"; }
 }
 
 /* ---------- 5d. Einstellungen und Datenschutz ---------- */
