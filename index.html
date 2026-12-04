@@ -213,6 +213,14 @@ button.maplink{border:0;background:none;padding:0 0 0 0;border-radius:0;text-ali
 .list-item .snip{background:rgba(128,128,128,.15);border-radius:6px;padding:4px 8px;margin-top:6px;font-size:14px;line-height:1.35;color:var(--muted);word-break:break-word}
 .snip-l{font-weight:600}.snip-m{background:#ffe27a;color:#111;border-radius:3px;padding:0 2px}.snip-more{color:#777;font-size:13px}
 .swl.shrink{position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden;background:var(--bg,#fff)}
+.modal.top{align-items:flex-start;overscroll-behavior:contain}
+.modal.top .box{display:flex;flex-direction:column;max-height:none;overflow:hidden}
+.modal.top .picklist{flex:1 1 auto;min-height:0;max-height:none}
+.modal.top .acts{flex:0 0 auto}
+.sbox{position:relative}.sbox input{padding-right:50px}
+.sbox input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.sbox .sx{position:absolute;right:2px;top:0;bottom:0;width:48px;min-height:0;padding:0;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;box-shadow:none}
+.sbox .sx[hidden]{display:none}
 </style>
 </head>
 <body>

@@ -63,3 +63,8 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Jedes Ergebnis zeigt im grauen Feld die Fundstelle mit markiertem Stichwort. Von der Startseite geht der Pfeil im Bericht zurück zur Startseite, die Suche bleibt stehen.
 - Über den Zurück-Pfeil schrumpft die Seite in die Karte, aus der sie gewachsen ist. Wischen bleibt wie es war.
 - Beim Öffnen eines Berichts sind nur Karten mit Inhalt aufgeklappt. Tests: `tests/test_suche.py`.
+
+## Suche, Teil 2 (0.11.1)
+- Kombi-Suche: „Prüfer+Müller“ sucht „Müller“ nur in Feldern/Karten, deren Name mit „Prüfer“ passt (z. B. Messprotokoll · Prüfer, Personal · Name, Mängel · Verantwortlich). „Prüfer+“ ohne Namen zeigt alle Berichte mit einem eingetragenen Prüfer.
+- Suchfelder haben ein ×, das die Suche leert.
+- Auswahlfenster (z. B. Tätigkeiten): bleibt oben und gleich groß, folgt dem sichtbaren Bereich (visualViewport) und scrollt, während die Tastatur offen ist.

@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.11.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.11.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -362,16 +362,16 @@ function viewHome() {
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (!standalone && !S.settings.hideInstall) root.append(h("div", { class: "notice" }, "Tipp: Installiere die App auf dem Startbildschirm, dann läuft sie wie eine normale App ohne Netz. iPhone: Teilen, „Zum Home-Bildschirm“. Android: Browser-Menü, „App installieren“.",
     h("div", { style: "margin-top:8px;display:flex;gap:8px;flex-wrap:wrap" }, S.installEvt ? h("button", { class: "small primary", onclick: () => S.installEvt.prompt() }, "App installieren") : null, h("button", { class: "small", onclick: () => { S.settings.hideInstall = true; saveSettings(); render(); } }, "Hinweis ausblenden"))));
-  const gq = h("input", { type: "search", placeholder: "In allen Berichten suchen …", value: nav.gq, "aria-label": "In allen Berichten suchen" }); const gres = h("div"), bau = h("div");
+  const gq = h("input", { type: "search", placeholder: "In allen Berichten suchen, z. B. Prüfer+Müller", value: nav.gq, "aria-label": "In allen Berichten suchen" }); const gres = h("div"), bau = h("div");
   // Sobald gesucht wird (ab 2 Zeichen), verschwinden die Baustellen und es stehen nur noch Suchergebnisse da. Suche leeren = Baustellen kommen zurück.
-  const drawG = () => { gres.replaceChildren(); nav.gq = gq.value; const s = gq.value.trim().toLowerCase(), on = s.length >= 2; bau.hidden = on; if (!on) return;
-    const hit = S.reports.filter(r => searchHits(r, s).length).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
-    const ph = S.projects.filter(p => [p.name, p.adresse, p.auftraggeber].some(x => (x || "").toLowerCase().includes(s)));
+  const drawG = () => { gres.replaceChildren(); nav.gq = gq.value; const { f, s, on } = parseQ(gq.value); bau.hidden = on; if (!on) return;
+    const hit = S.reports.filter(r => searchHits(r, s, f).length).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+    const ph = f ? [] : S.projects.filter(p => [p.name, p.adresse, p.auftraggeber].some(x => (x || "").toLowerCase().includes(s)));
     gres.append(h("h2", { style: "margin:18px 0 6px" }, "Suchergebnisse (" + (hit.length + ph.length) + ")"));
     if (!hit.length && !ph.length) gres.append(h("div", { class: "empty" }, "Keine Treffer."));
     ph.forEach(p => gres.append(h("button", { class: "list-item", "data-key": "p" + p.id, onclick: () => { nav.tab = "berichte"; nav.q = ""; go("project", p.id); } }, h("span", {}, h("div", { class: "t" }, p.name), h("div", { class: "muted snip" }, h("span", { class: "snip-l" }, "Baustelle: "), [p.adresse, p.auftraggeber && "AG: " + p.auftraggeber].filter(Boolean).join(" · "))), h("span", { class: "muted" }, "›"))));
-    hit.forEach(r => gres.append(resultCard(r, s, true))); };
-  gq.addEventListener("input", drawG); root.append(gq, gres, bau);
+    hit.forEach(r => gres.append(resultCard(r, s, true, f))); };
+  gq.addEventListener("input", drawG); root.append(sbox(gq), gres, bau);
   bau.append(h("div", { style: "display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px" }, h("h2", {}, "Baustellen"), h("button", { class: "primary", onclick: () => editProject() }, "+ Neue Baustelle")));
   if (!S.projects.length) bau.append(h("div", { class: "empty" }, "Noch keine Baustelle. Lege die erste an, dann kannst du Tagesberichte schreiben."));
   S.projects.slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")).forEach(p => {
@@ -386,26 +386,32 @@ function viewHome() {
 }
 /* Suche: durchsucht nur echte Inhalte (keine internen Feldnamen oder IDs). Das Datum geht als 2026-12-05, 05.12.2026 und 05/12/2026. */
 const dmy = d => { const [y, m, t] = String(d || "").split("-"); return [t + "." + m + "." + y, t + "/" + m + "/" + y]; };
-function searchHits(r, s) { // s = Suchwort in Kleinbuchstaben. Gibt die Fundstellen mit Abschnittsname zurück.
-  const hits = [], add = (label, txt) => { if (txt == null || txt === "") return; txt = String(txt); if (txt.toLowerCase().includes(s)) hits.push({ label, txt }); };
-  if ([r.date, ...dmy(r.date)].some(x => x.includes(s))) hits.push({ label: "Datum", txt: dmy(r.date)[0] });
-  (r.leistungen || []).forEach(x => add("Tätigkeiten", x.text)); (r.personal || []).forEach(x => add("Personal", x.name)); (r.geraete || []).forEach(x => add("Geräte", x.name));
-  (r.lieferungen || []).forEach(x => { add("Material", x.text); add("Lieferschein", x.nr); }); (r.zaehler || []).forEach(x => { add("Zählerstände", x.nr); add("Zählerstände", x.typ); });
-  const pr = r.pruef || {}; add("Messprotokoll", pr.geraet); add("Messprotokoll", pr.pruefer); add("Messprotokoll", pr.anlage); add("Messprotokoll", pr.ort);
+function sbox(inp) { // Suchfeld mit eigenem ×-Knopf (leert das Feld, nur sichtbar wenn etwas drinsteht)
+  const x = h("button", { type: "button", class: "sx", "aria-label": "Suche leeren", onclick: () => { inp.value = ""; inp.dispatchEvent(new Event("input")); inp.focus(); } }); x.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const sync = () => { x.hidden = !inp.value; }; inp.addEventListener("input", sync); sync(); setTimeout(sync, 0); return h("div", { class: "sbox" }, inp, x);
+}
+/* Kombi-Suche: „Prüfer+Müller“ sucht nur in Feldern/Karten, deren Name mit „Prüfer“ passt. Ohne „+“ wird überall gesucht. */
+function parseQ(raw) { const t = raw.trim().toLowerCase(), i = t.indexOf("+"); if (i < 1) return { f: "", s: t, on: t.length >= 2 }; const f = t.slice(0, i).trim(), s = t.slice(i + 1).trim(); return { f, s, on: !!f && (s.length >= 2 || s === "") && t.length >= 2 }; }
+function searchHits(r, s, f) { // s = Suchwort in Kleinbuchstaben. Gibt die Fundstellen mit Abschnittsname zurück.
+  const hits = [], add = (label, txt, field) => { if (txt == null || txt === "") return; txt = String(txt); if (f && !(label + " " + (field || "")).toLowerCase().includes(f)) return; if (txt.toLowerCase().includes(s)) hits.push({ label: label + (field ? " · " + field : ""), txt }); };
+  if ((!f || "datum".includes(f)) && [r.date, ...dmy(r.date)].some(x => x.includes(s))) hits.push({ label: "Datum", txt: dmy(r.date)[0] });
+  (r.leistungen || []).forEach(x => add("Tätigkeiten", x.text)); (r.personal || []).forEach(x => add("Personal", x.name, "Name")); (r.geraete || []).forEach(x => add("Geräte", x.name, "Name"));
+  (r.lieferungen || []).forEach(x => { add("Material", x.text, "Name"); add("Material", x.nr, "Lieferschein"); }); (r.zaehler || []).forEach(x => { add("Zählerstände", x.nr, "Zählernummer"); add("Zählerstände", x.typ, "Zählertyp"); });
+  const pr = r.pruef || {}; add("Messprotokoll", pr.geraet, "Messgerät"); add("Messprotokoll", pr.pruefer, "Prüfer"); add("Messprotokoll", pr.anlage, "Anlage"); add("Messprotokoll", pr.ort, "Ort");
   (pr.rows || []).forEach(x => Object.entries(x).forEach(([k, v]) => { if (k !== "id" && typeof v === "string" && /\D/.test(v)) add("Messprotokoll", v); }));
   add("Anmerkungen", r.besonderes); add("Anordnungen", r.anordnungen);
-  (r.maengel || []).forEach(x => { add("Mängel", x.text); add("Mängel", x.verantw); if (x.fix && typeof x.fix.note === "string") add("Mängel", x.fix.note); });
-  (r.fotos || []).forEach(x => { add("Fotos", x.note); add("Fotos", x.tag); });
+  (r.maengel || []).forEach(x => { add("Mängel", x.text, "Beschreibung"); add("Mängel", x.verantw, "Verantwortlich"); if (x.fix && typeof x.fix.note === "string") add("Mängel", x.fix.note); });
+  (r.fotos || []).forEach(x => { add("Fotos", x.note, "Notiz"); add("Fotos", x.tag, "Bezeichnung"); });
   return hits;
 }
-function hitSnippet(hits, s) { // kurzer Text, was gefunden wurde: „Tätigkeiten: …Messung nach **DIN** VDE …“ (+ weitere)
+function hitSnippet(hits, s) { s = s || ""; // kurzer Text, was gefunden wurde: „Tätigkeiten: …Messung nach **DIN** VDE …“ (+ weitere)
   const hh = hits[0], t = hh.txt.replace(/\s+/g, " "), i = t.toLowerCase().indexOf(s), from = Math.max(0, i - 24), to = Math.min(t.length, i + s.length + 36);
   const out = h("span", {}, h("span", { class: "snip-l" }, hh.label + ": "), (from > 0 ? "…" : "") + t.slice(from, Math.max(from, i)), h("b", { class: "snip-m" }, t.slice(i, i + s.length)), t.slice(i + s.length, to) + (to < t.length ? "…" : ""));
   if (hits.length > 1) out.append(h("span", { class: "snip-more" }, "  +" + (hits.length - 1) + " weitere"));
   return out;
 }
-function resultCard(r, s, withProject) {
-  const hits = searchHits(r, s), pn = withProject ? (proj(r.projectId) || {}).name : "";
+function resultCard(r, s, withProject, f) {
+  const hits = searchHits(r, s, f), pn = withProject ? (proj(r.projectId) || {}).name : "";
   return h("button", { class: "list-item", "data-key": "r" + r.id, onclick: () => { nav.from = withProject ? "home" : null; go("report", r.projectId, r.id); } }, h("span", {}, h("div", { class: "t" }, fmtDate(r.date) + (pn ? " · " + pn : "")),
     h("div", { class: "muted snip" }, hits.length ? hitSnippet(hits, s) : "")), h("span", { class: "muted" }, "›"));
 }
@@ -468,16 +474,16 @@ function viewProject() {
       box.append(h("div", { class: "gal" }, ...r.fotos.map(f => h("button", { class: "gal-i", "aria-label": "Foto ansehen" + (f.note ? ": " + f.note : ""), onclick: () => viewPhoto(f) }, h("img", { src: PU[f.id] || "", alt: f.note || "Baustellenfoto" }))))); }));
   } else if (nav.tab === "auswertung") root.append(viewStats(p));
   else {
-    const q = h("input", { type: "search", placeholder: "Suchen in Berichten …", value: nav.q, "aria-label": "Berichte durchsuchen" }); const list = h("div");
+    const q = h("input", { type: "search", placeholder: "Suchen, z. B. Prüfer+Müller", value: nav.q, "aria-label": "Berichte durchsuchen" }); const list = h("div");
     const csv = rs.length ? h("div", { style: "margin-top:14px" }, h("button", { onclick: () => exportCSV(p) }, "Alle Berichte als CSV (Excel)")) : null;
-    const draw = () => { list.replaceChildren(); nav.q = q.value; const s = q.value.trim().toLowerCase(); if (csv) csv.hidden = !!s;
-      if (s) { // Suche aktiv: nur Suchergebnisse mit Fundstelle, die normale Berichtsliste ist ausgeblendet
-        const hit = rs.filter(r => searchHits(r, s).length); list.append(h("h3", { class: "gal-h" }, "Suchergebnisse (" + hit.length + ")")); if (!hit.length) list.append(h("div", { class: "empty" }, "Keine Treffer."));
-        hit.forEach(r => list.append(resultCard(r, s, false))); return; }
+    const draw = () => { list.replaceChildren(); nav.q = q.value; const { f, s, on } = parseQ(q.value); if (csv) csv.hidden = on;
+      if (on) { // Suche aktiv: nur Suchergebnisse mit Fundstelle, die normale Berichtsliste ist ausgeblendet
+        const hit = rs.filter(r => searchHits(r, s, f).length); list.append(h("h3", { class: "gal-h" }, "Suchergebnisse (" + hit.length + ")")); if (!hit.length) list.append(h("div", { class: "empty" }, "Keine Treffer."));
+        hit.forEach(r => list.append(resultCard(r, s, false, f))); return; }
       if (!rs.length) list.append(h("div", { class: "empty" }, "Noch kein Bericht. Starte mit „Bericht für heute“."));
       rs.forEach(r => list.append(h("button", { class: "list-item", "data-key": "r" + r.id, onclick: () => go("report", p.id, r.id) }, h("span", {}, h("div", { class: "t" }, fmtDate(r.date)),
         h("div", { class: "muted" }, [wLabel(r.weather), (r.personal || []).length + " Pers.", (r.fotos || []).length + " Fotos"].filter(Boolean).join(" · "))), h("span", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end" }, openCount(r) ? h("span", { class: "pill open" }, "Mängel: " + openCount(r) + "/" + maengelOf(r).length + " offen") : null, r.locked ? h("span", { class: "pill lock" }, "abgeschlossen") : h("span", { class: "muted" }, "›"))))); };
-    q.addEventListener("input", draw); root.append(q, h("div", { style: "height:8px" }), list); if (csv) root.append(csv); draw();
+    q.addEventListener("input", draw); root.append(sbox(q), h("div", { style: "height:8px" }), list); if (csv) root.append(csv); draw();
   }
   root.append(h("div", { style: "margin-top:28px" }, h("button", { class: "danger small", onclick: async () => {
     if (!(await ask("Baustelle „" + p.name + "“ mit allen Berichten und Fotos endgültig löschen?"))) return;
@@ -563,14 +569,15 @@ const projLeitungen = pid => [...new Set([...projVals(pid, r => ((r.pruef || {})
 const taetigkeiten = () => [...new Set([...(S.settings.eigeneTaetigkeiten || []), ...DEFAULT_TAETIGKEITEN])];
 function pick(title, options, cur, numeric) { // Auswahlfenster mit Suche. Neue Einträge einfach eintippen.
   return new Promise(res => { let m; const q = h("input", { type: "search", placeholder: "Suchen oder neu eingeben", autocomplete: "off", inputmode: numeric ? "decimal" : "text", "aria-label": "Suchen oder neu eingeben" }), list = h("div", { class: "picklist" });
-    const close = v => { m.remove(); res(v); };
+    const done = () => { if (window.visualViewport) { window.visualViewport.removeEventListener("resize", fit); window.visualViewport.removeEventListener("scroll", fit); } };
+    const close = v => { done(); m.remove(); res(v); };
     const draw = () => { list.replaceChildren(); const t = q.value.trim(), tl = t.toLowerCase();
       if (t && !options.some(o => o.toLowerCase() === tl)) list.append(h("button", { class: "list-item new", onclick: () => close(t) }, "+ „" + t + "“ neu hinzufügen"));
       options.filter(o => !tl || o.toLowerCase().includes(tl)).forEach(o => list.append(h("button", { class: "list-item" + (o === cur ? " sel" : ""), onclick: () => close(o) }, o))); };
-    const fit = () => { const vh = (window.visualViewport ? window.visualViewport.height : window.innerHeight); list.style.maxHeight = Math.max(120, Math.round(vh - 300)) + "px"; };
-    fit(); if (window.visualViewport) { window.visualViewport.addEventListener("resize", fit); } // Liste passt sich an, wenn die Tastatur aufgeht
+    // Das Fenster bleibt oben und gleich groß, egal wie die Tastatur steht: es folgt genau dem sichtbaren Bereich (visualViewport), so dass unten kein Rand/Unschärfe-Ende auftaucht.
+    const vv = window.visualViewport, fit = () => { const hh = vv ? vv.height : window.innerHeight, top = vv ? vv.offsetTop : 0; m.style.top = top + "px"; m.style.height = hh + "px"; m.style.bottom = "auto"; m.firstChild.style.height = Math.max(200, hh - 32) + "px"; };
     q.addEventListener("input", draw); q.addEventListener("keydown", e => { if (e.key === "Enter" && q.value.trim()) close(q.value.trim()); });
-    m = modal([h("h2", { style: "margin-bottom:10px" }, title), q, list, h("div", { class: "acts" }, cur ? h("button", { class: "danger", onclick: () => close("") }, "Leeren") : null, h("button", { onclick: () => close(null) }, "Abbrechen"))]); draw(); });
+    m = modal([h("h2", { style: "margin-bottom:10px" }, title), sbox(q), list, h("div", { class: "acts" }, cur ? h("button", { class: "danger", onclick: () => close("") }, "Leeren") : null, h("button", { onclick: () => close(null) }, "Abbrechen"))]); m.classList.add("top"); fit(); if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); } draw(); });
 }
 function pickInput(r, obj, key, title, opts, o = {}) { // Feld, das beim Antippen das Auswahlfenster öffnet
   const el = h("input", { readonly: "readonly", class: "pickbtn", value: obj[key] || "", placeholder: o.ph || "Antippen zum Auswählen", "aria-label": o.label || title, inputmode: "none" });
