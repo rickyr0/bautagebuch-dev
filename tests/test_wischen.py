@@ -84,10 +84,10 @@ with sync_playwright() as p:
     touch(pg, "touchEnd", 200, 400); pg.wait_for_timeout(500)
     # Öffnen mit Animation
     pg.get_by_text("Wisch").first.click(); pg.wait_for_timeout(40)
-    n = pg.evaluate("[...document.querySelectorAll('#app>div>*')].filter(e=>e.getAnimations().length>0).length")
-    check("Baustelle öffnen: neue Seite gleitet herein (Animation läuft)", n > 0, n)
+    n = pg.evaluate("document.getElementById('app').getAnimations().length + [...document.querySelectorAll('#app>div>*')].filter(e=>e.getAnimations().length>0).length")
+    check("Baustelle öffnen: Seite bewegt sich herein (Animation läuft)", n > 0, n)
     pg.wait_for_selector("text=Berichte (0)"); pg.wait_for_timeout(400)
-    check("Danach keine Animation mehr offen, nichts verschoben", pg.evaluate("[...document.querySelectorAll('#app>div>*')].filter(e=>e.getAnimations().length>0).length") == 0)
+    check("Danach keine Animation mehr offen, nichts verschoben", pg.evaluate("document.getElementById('app').getAnimations().length + [...document.querySelectorAll('#app>div>*')].filter(e=>e.getAnimations().length>0).length") == 0)
     # Bericht: Datum nur bis heute
     pg.get_by_text("Anderes Datum").first.click() if pg.get_by_text("Anderes Datum").count() else None
     pg.wait_for_timeout(300)
