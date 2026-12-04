@@ -1,0 +1,25 @@
+# Bautagebuch DEV
+
+Entwickler-Version des Bautagebuchs. Hier werden neue Design- und Animationsregeln ausprobiert, bevor sie in die Live-App übernommen werden.
+
+- Dev-App: https://rickyr0.github.io/bautagebuch-dev/
+- Live-App (nicht anfassen): https://rickyr0.github.io/bautagebuch/
+- Die Dev-Version hat einen **eigenen Datenspeicher** (`bautagebuch-dev`), einen eigenen Cache, einen eigenen Namen (Bautagebuch DEV), ein blaues Symbol und ein blaues Band „DEV-VERSION“ oben. Live-Daten und Dev-Daten berühren sich nicht.
+- Testdaten: In der Live-App unter Einstellungen „Sicherung erstellen“, die ZIP-Datei dann in der Dev-App unter Einstellungen „Sicherung einlesen“. Das kopiert nur, die Live-Daten bleiben unverändert.
+
+## Der Umschalter
+In `app.js` ganz oben: `const DEV = true;` (Live: `false`). Dort stehen auch Datenbank-Name, Versionsnummer, Dateiname der Sicherung.
+In `sw.js` ganz oben: `const DEV = true;` (Live: `false`).
+
+## Was beim Übernehmen auf Live anders ist (Checkliste)
+1. `app.js`: `DEV = false`, Versionsnummer in `CFG` (Live-Zweig) erhöhen.
+2. `sw.js`: `DEV = false`, Cache-Zahl `bautagebuch-v..` erhöhen.
+3. `index.html`: `<title>`, `apple-mobile-web-app-title` und `theme-color` wieder auf die Live-Werte (stehen als Kommentar daneben).
+4. Nicht übernehmen: `manifest.webmanifest`, die drei Symbole (`*.png`), `version.json`, dieses README, Ordner `tests/`. Die Live-Versionen dieser Dateien bleiben.
+5. `version.json` (Live) auf die neue Versionsnummer setzen.
+
+## Versionsnummern
+Dev zählt eigenständig (0.1.0, 0.2.0, …). „Basis Live“ nennt den Live-Stand, auf dem die Dev-Version aufbaut.
+
+## Tests
+`tests/serve.sh <Live-Ordner> <Dev-Ordner>` startet einen lokalen Server, der beide Apps wie auf GitHub Pages ausliefert. `python3 -I tests/test_isolation.py` prüft dann, dass Live und Dev sich nicht stören.
