@@ -56,3 +56,10 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 
 ## Abschnitte klappen weich (ab 0.10.1)
 - Die Abschnitte im Bericht klappen in 0,28 s auf und zu (Höhe läuft mit). Zum Entfernen: im Code „Abschnitt klappt weich auf und zu“ (Funktion sec in viewReport) löschen. Test: tests/test_aufklappen.py
+
+## Suche (ab 0.11.0)
+- Ab 2 Zeichen zeigt die Startseite nur noch Suchergebnisse (Baustellen sind ausgeblendet). Suche leeren bringt die Baustellen zurück. In einer Baustelle gilt dasselbe für die Berichtsliste.
+- Durchsucht werden nur echte Inhalte (Tätigkeiten, Personal, Geräte, Material, Zähler, Messprotokoll, Anmerkungen, Anordnungen, Mängel, Foto-Notizen), keine internen Feldnamen. Das Datum geht als 2026-12-05, 05.12.2026 und 05/12/2026.
+- Jedes Ergebnis zeigt im grauen Feld die Fundstelle mit markiertem Stichwort. Von der Startseite geht der Pfeil im Bericht zurück zur Startseite, die Suche bleibt stehen.
+- Über den Zurück-Pfeil schrumpft die Seite in die Karte, aus der sie gewachsen ist. Wischen bleibt wie es war.
+- Beim Öffnen eines Berichts sind nur Karten mit Inhalt aufgeklappt. Tests: `tests/test_suche.py`.

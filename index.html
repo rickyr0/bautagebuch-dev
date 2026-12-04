@@ -180,7 +180,7 @@ button,.btn{border-radius:12px;border-width:1.5px}input,textarea,select{border-r
 .modal .box{border-radius:18px}
 .back{width:var(--tap-s);min-width:var(--tap-s);height:var(--tap-s);min-height:var(--tap-s);padding:0;border-radius:50%;display:grid;place-items:center;flex:0 0 var(--tap-s)}
 .pickbtn{cursor:pointer;background:var(--card)} .pickbtn::placeholder{color:var(--muted)}
-.picklist{max-height:50vh;overflow:auto;margin-top:8px}.picklist .list-item{min-height:48px;margin:6px 0}
+.picklist{max-height:50vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;margin-top:8px}.picklist .list-item{min-height:48px;margin:6px 0}
 .list-item.new{border-color:var(--accent);font-weight:700}.list-item.sel{border-color:var(--ink);border-width:2px}
 .gal-h{font:700 14px var(--f-body);margin:16px 0 6px;color:var(--muted)}.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .gal-i{padding:0;border:0;min-height:0;background:none;border-radius:10px;overflow:hidden}.gal-i img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
@@ -210,6 +210,9 @@ button.maplink{border:0;background:none;padding:0 0 0 0;border-radius:0;text-ali
 .ptr.arm .ptr-i{transform:rotate(-135deg) translate(-2px,-2px)}
 .ptr.busy .ptr-i{width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;transform:none;animation:spin .8s linear infinite}
 @media (prefers-reduced-motion:reduce){.ptr .ptr-i{transition:none}.ptr.busy .ptr-i{animation:none}}
+.list-item .snip{background:rgba(128,128,128,.15);border-radius:6px;padding:4px 8px;margin-top:6px;font-size:14px;line-height:1.35;color:var(--muted);word-break:break-word}
+.snip-l{font-weight:600}.snip-m{background:#ffe27a;color:#111;border-radius:3px;padding:0 2px}.snip-more{color:#777;font-size:13px}
+.swl.shrink{position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden;background:var(--bg,#fff)}
 </style>
 </head>
 <body>

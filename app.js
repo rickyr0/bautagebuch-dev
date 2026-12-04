@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.10.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.11.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -303,8 +303,9 @@ function go(view, pid, rid, mode) {
   if (view !== "report") nav.from = null; go2(view, pid, rid, mode);
 }
 const NAVDEPTH = { home: 0, project: 1, maengel: 1, settings: 1, privacy: 2, report: 2 };
+const retKey = {}; let shrinkKey = null, shrinkSnap = null; // retKey: welche Karte hat die Seite geöffnet. Beim Zurück-Pfeil schrumpft die Seite wieder in genau diese Karte.
 let enterDir = 0, growRect = null; // +1 = tiefer hinein (von rechts), -1 = zurück (von links), 0 = ohne Bewegung
-function go2(view, pid, rid, mode) { enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); growRect = null; if (enterDir > 0) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li && !li.closest(".modal")) growRect = li.getBoundingClientRect(); } nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); }
+function go2(view, pid, rid, mode) { if (view !== "report" || rid !== S.openFor) S.openFor = null; enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); growRect = null; if (enterDir > 0) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li && !li.closest(".modal")) { growRect = li.getBoundingClientRect(); if (li.dataset.key) retKey[view] = li.dataset.key; } } shrinkKey = enterDir < 0 && !G ? retKey[nav.view] || null : null; nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); runShrink(); }
 let renderToken = 0;
 async function render(keepScroll = true) {
   const t = ++renderToken, y = window.scrollY;
@@ -320,13 +321,21 @@ async function render(keepScroll = true) {
   } catch (e) { console.error(e); el = h("div", { class: "notice alert" }, "Anzeigefehler: " + e.message, h("br"), h("button", { onclick: () => go("home") }, "Zur Startseite")); }
   if (t !== renderToken) return;
   const dir = enterDir, gr = growRect; enterDir = 0; growRect = null;
+  const sk = shrinkKey; shrinkKey = null; const shrink = dir < 0 && sk && !reduceMotion() && !S.locked && el.animate ? makeSnap(sk) : null;
   const snap = dir > 0 && gr && !reduceMotion() && !S.locked ? makeSnap() : null; // altes Bild festhalten, damit die neue Seite aus dem angetippten Eintrag darüber wachsen kann
   $app.replaceChildren(el); if (keepScroll) window.scrollTo(0, y);
-  if (dir && !reduceMotion() && !S.locked && el.animate) enterAnim(el, dir, gr, snap); else if (snap) snap.remove();
+  if (shrink) shrinkSnap = shrink; else if (dir && !reduceMotion() && !S.locked && el.animate) enterAnim(el, dir, gr, snap); else if (snap) snap.remove();
 }
 /* Seitenwechsel: neue Seite gleitet kurz herein (hinein: von rechts, zurück: von links). Der untere Knopfbalken blendet nur ein, weil er fest am Bildschirm sitzt. */
-function makeSnap() { const w = h("div", { class: "swin" }); [...$app.childNodes].forEach(n => w.append(n.cloneNode(true))); w.style.transform = "translateY(" + (-window.scrollY) + "px)";
-  const o = h("div", { class: "swl prev" }, w); document.body.append(o); return o; }
+function makeSnap(key) { const w = h("div", { class: "swin" }); [...$app.childNodes].forEach(n => w.append(n.cloneNode(true))); w.style.transform = "translateY(" + (-window.scrollY) + "px)";
+  const o = h("div", { class: "swl prev" + (key ? " shrink" : ""), "data-key": key || null }, w); document.body.append(o); return o; }
+function runShrink() { // Zurück über den Pfeil: die alte Seite zieht sich auf die Karte zusammen, aus der sie gewachsen ist
+  const o = shrinkSnap; if (!o) return; shrinkSnap = null; const key = o.dataset.key, card = [...$app.querySelectorAll("[data-key]")].find(x => x.dataset.key === key), el = $app.firstElementChild;
+  const gr = card && card.getBoundingClientRect(), vh = window.innerHeight;
+  if (!gr || gr.bottom < 60 || gr.top > vh - 20) { o.remove(); if (el && el.animate) enterAnim(el, -1, null, null); return; } // Karte nicht im Bild: normales Zurückgleiten
+  const W = window.innerWidth, c = v => Math.max(0, v);
+  const an = o.animate([{ clipPath: "inset(0px 0px 0px 0px round 0px)" }, { clipPath: "inset(" + c(gr.top) + "px " + c(W - gr.right) + "px " + c(vh - gr.bottom) + "px " + c(gr.left) + "px round 14px)", opacity: .25 }], { duration: 330, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" });
+  an.onfinish = () => o.remove(); setTimeout(() => o.remove(), 450); }
 function growIn(gr, snap) { // Element erweitern: die neue Seite wächst aus dem angetippten Eintrag, das alte Bild blendet darunter aus
   const ar = $app.getBoundingClientRect(), c = v => Math.max(0, v);
   $app.animate([{ clipPath: "inset(" + c(gr.top) + "px " + c(ar.right - gr.right) + "px " + c(ar.height - gr.bottom) + "px " + c(gr.left - ar.left) + "px round 14px)", opacity: .35 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.25,1)" });
@@ -353,22 +362,52 @@ function viewHome() {
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (!standalone && !S.settings.hideInstall) root.append(h("div", { class: "notice" }, "Tipp: Installiere die App auf dem Startbildschirm, dann läuft sie wie eine normale App ohne Netz. iPhone: Teilen, „Zum Home-Bildschirm“. Android: Browser-Menü, „App installieren“.",
     h("div", { style: "margin-top:8px;display:flex;gap:8px;flex-wrap:wrap" }, S.installEvt ? h("button", { class: "small primary", onclick: () => S.installEvt.prompt() }, "App installieren") : null, h("button", { class: "small", onclick: () => { S.settings.hideInstall = true; saveSettings(); render(); } }, "Hinweis ausblenden"))));
-  const gq = h("input", { type: "search", placeholder: "In allen Berichten suchen …", value: nav.gq, "aria-label": "In allen Berichten suchen" }); const gres = h("div");
-  const drawG = () => { gres.replaceChildren(); nav.gq = gq.value; const s = gq.value.trim().toLowerCase(); if (s.length < 2) return;
-    const hit = S.reports.filter(r => reportText(r).includes(s)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
-    if (!hit.length) gres.append(h("div", { class: "empty" }, "Keine Treffer."));
-    hit.forEach(r => gres.append(h("button", { class: "list-item", onclick: () => go("report", r.projectId, r.id) }, h("span", {}, h("div", { class: "t" }, fmtDate(r.date)), h("div", { class: "muted" }, (proj(r.projectId) || {}).name || "")), h("span", { class: "muted" }, "›")))); };
-  gq.addEventListener("input", drawG); root.append(gq, gres); drawG();
-  root.append(h("div", { style: "display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px" }, h("h2", {}, "Baustellen"), h("button", { class: "primary", onclick: () => editProject() }, "+ Neue Baustelle")));
-  if (!S.projects.length) root.append(h("div", { class: "empty" }, "Noch keine Baustelle. Lege die erste an, dann kannst du Tagesberichte schreiben."));
+  const gq = h("input", { type: "search", placeholder: "In allen Berichten suchen …", value: nav.gq, "aria-label": "In allen Berichten suchen" }); const gres = h("div"), bau = h("div");
+  // Sobald gesucht wird (ab 2 Zeichen), verschwinden die Baustellen und es stehen nur noch Suchergebnisse da. Suche leeren = Baustellen kommen zurück.
+  const drawG = () => { gres.replaceChildren(); nav.gq = gq.value; const s = gq.value.trim().toLowerCase(), on = s.length >= 2; bau.hidden = on; if (!on) return;
+    const hit = S.reports.filter(r => searchHits(r, s).length).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+    const ph = S.projects.filter(p => [p.name, p.adresse, p.auftraggeber].some(x => (x || "").toLowerCase().includes(s)));
+    gres.append(h("h2", { style: "margin:18px 0 6px" }, "Suchergebnisse (" + (hit.length + ph.length) + ")"));
+    if (!hit.length && !ph.length) gres.append(h("div", { class: "empty" }, "Keine Treffer."));
+    ph.forEach(p => gres.append(h("button", { class: "list-item", "data-key": "p" + p.id, onclick: () => { nav.tab = "berichte"; nav.q = ""; go("project", p.id); } }, h("span", {}, h("div", { class: "t" }, p.name), h("div", { class: "muted snip" }, h("span", { class: "snip-l" }, "Baustelle: "), [p.adresse, p.auftraggeber && "AG: " + p.auftraggeber].filter(Boolean).join(" · "))), h("span", { class: "muted" }, "›"))));
+    hit.forEach(r => gres.append(resultCard(r, s, true))); };
+  gq.addEventListener("input", drawG); root.append(gq, gres, bau);
+  bau.append(h("div", { style: "display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px" }, h("h2", {}, "Baustellen"), h("button", { class: "primary", onclick: () => editProject() }, "+ Neue Baustelle")));
+  if (!S.projects.length) bau.append(h("div", { class: "empty" }, "Noch keine Baustelle. Lege die erste an, dann kannst du Tagesberichte schreiben."));
   S.projects.slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")).forEach(p => {
     const rs = reportsOf(p.id), od = openDefects(p.id).length;
-    root.append(h("button", { class: "list-item", onclick: () => { nav.tab = "berichte"; nav.q = ""; go("project", p.id); } },
+    bau.append(h("button", { class: "list-item", "data-key": "p" + p.id, onclick: () => { nav.tab = "berichte"; nav.q = ""; go("project", p.id); } },
       h("span", {}, h("div", { class: "t" }, p.name), h("div", { class: "muted" }, [p.adresse, rs.length + " Berichte"].filter(Boolean).join(" · "))),
       od ? h("span", { class: "pill open" }, od + " offen") : h("span", { class: "muted" }, "›")));
   });
+  drawG();
   root.append(h("p", { class: "muted", style: "font-size:13px;margin-top:24px" }, "Alle Daten bleiben auf diesem Gerät. Version " + VERSION + (CFG.basis ? " (Basis Live " + CFG.basis + ")" : "") + "."));
   return root;
+}
+/* Suche: durchsucht nur echte Inhalte (keine internen Feldnamen oder IDs). Das Datum geht als 2026-12-05, 05.12.2026 und 05/12/2026. */
+const dmy = d => { const [y, m, t] = String(d || "").split("-"); return [t + "." + m + "." + y, t + "/" + m + "/" + y]; };
+function searchHits(r, s) { // s = Suchwort in Kleinbuchstaben. Gibt die Fundstellen mit Abschnittsname zurück.
+  const hits = [], add = (label, txt) => { if (txt == null || txt === "") return; txt = String(txt); if (txt.toLowerCase().includes(s)) hits.push({ label, txt }); };
+  if ([r.date, ...dmy(r.date)].some(x => x.includes(s))) hits.push({ label: "Datum", txt: dmy(r.date)[0] });
+  (r.leistungen || []).forEach(x => add("Tätigkeiten", x.text)); (r.personal || []).forEach(x => add("Personal", x.name)); (r.geraete || []).forEach(x => add("Geräte", x.name));
+  (r.lieferungen || []).forEach(x => { add("Material", x.text); add("Lieferschein", x.nr); }); (r.zaehler || []).forEach(x => { add("Zählerstände", x.nr); add("Zählerstände", x.typ); });
+  const pr = r.pruef || {}; add("Messprotokoll", pr.geraet); add("Messprotokoll", pr.pruefer); add("Messprotokoll", pr.anlage); add("Messprotokoll", pr.ort);
+  (pr.rows || []).forEach(x => Object.entries(x).forEach(([k, v]) => { if (k !== "id" && typeof v === "string" && /\D/.test(v)) add("Messprotokoll", v); }));
+  add("Anmerkungen", r.besonderes); add("Anordnungen", r.anordnungen);
+  (r.maengel || []).forEach(x => { add("Mängel", x.text); add("Mängel", x.verantw); if (x.fix && typeof x.fix.note === "string") add("Mängel", x.fix.note); });
+  (r.fotos || []).forEach(x => { add("Fotos", x.note); add("Fotos", x.tag); });
+  return hits;
+}
+function hitSnippet(hits, s) { // kurzer Text, was gefunden wurde: „Tätigkeiten: …Messung nach **DIN** VDE …“ (+ weitere)
+  const hh = hits[0], t = hh.txt.replace(/\s+/g, " "), i = t.toLowerCase().indexOf(s), from = Math.max(0, i - 24), to = Math.min(t.length, i + s.length + 36);
+  const out = h("span", {}, h("span", { class: "snip-l" }, hh.label + ": "), (from > 0 ? "…" : "") + t.slice(from, Math.max(from, i)), h("b", { class: "snip-m" }, t.slice(i, i + s.length)), t.slice(i + s.length, to) + (to < t.length ? "…" : ""));
+  if (hits.length > 1) out.append(h("span", { class: "snip-more" }, "  +" + (hits.length - 1) + " weitere"));
+  return out;
+}
+function resultCard(r, s, withProject) {
+  const hits = searchHits(r, s), pn = withProject ? (proj(r.projectId) || {}).name : "";
+  return h("button", { class: "list-item", "data-key": "r" + r.id, onclick: () => { nav.from = withProject ? "home" : null; go("report", r.projectId, r.id); } }, h("span", {}, h("div", { class: "t" }, fmtDate(r.date) + (pn ? " · " + pn : "")),
+    h("div", { class: "muted snip" }, hits.length ? hitSnippet(hits, s) : "")), h("span", { class: "muted" }, "›"));
 }
 function reportText(r) {
   return JSON.stringify([r.date, r.leistungen, r.personal, r.geraete, r.lieferungen, r.zaehler, r.besonderes, r.anordnungen, r.maengel, (r.fotos || []).map(f => f.note), r.pruef && r.pruef.rows]).toLowerCase();
@@ -430,12 +469,15 @@ function viewProject() {
   } else if (nav.tab === "auswertung") root.append(viewStats(p));
   else {
     const q = h("input", { type: "search", placeholder: "Suchen in Berichten …", value: nav.q, "aria-label": "Berichte durchsuchen" }); const list = h("div");
-    const draw = () => { list.replaceChildren(); nav.q = q.value; const s = q.value.trim().toLowerCase(); const hit = rs.filter(r => !s || reportText(r).includes(s));
-      if (!hit.length) list.append(h("div", { class: "empty" }, rs.length ? "Keine Treffer." : "Noch kein Bericht. Starte mit „Bericht für heute“."));
-      hit.forEach(r => list.append(h("button", { class: "list-item", onclick: () => go("report", p.id, r.id) }, h("span", {}, h("div", { class: "t" }, fmtDate(r.date)),
+    const csv = rs.length ? h("div", { style: "margin-top:14px" }, h("button", { onclick: () => exportCSV(p) }, "Alle Berichte als CSV (Excel)")) : null;
+    const draw = () => { list.replaceChildren(); nav.q = q.value; const s = q.value.trim().toLowerCase(); if (csv) csv.hidden = !!s;
+      if (s) { // Suche aktiv: nur Suchergebnisse mit Fundstelle, die normale Berichtsliste ist ausgeblendet
+        const hit = rs.filter(r => searchHits(r, s).length); list.append(h("h3", { class: "gal-h" }, "Suchergebnisse (" + hit.length + ")")); if (!hit.length) list.append(h("div", { class: "empty" }, "Keine Treffer."));
+        hit.forEach(r => list.append(resultCard(r, s, false))); return; }
+      if (!rs.length) list.append(h("div", { class: "empty" }, "Noch kein Bericht. Starte mit „Bericht für heute“."));
+      rs.forEach(r => list.append(h("button", { class: "list-item", "data-key": "r" + r.id, onclick: () => go("report", p.id, r.id) }, h("span", {}, h("div", { class: "t" }, fmtDate(r.date)),
         h("div", { class: "muted" }, [wLabel(r.weather), (r.personal || []).length + " Pers.", (r.fotos || []).length + " Fotos"].filter(Boolean).join(" · "))), h("span", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end" }, openCount(r) ? h("span", { class: "pill open" }, "Mängel: " + openCount(r) + "/" + maengelOf(r).length + " offen") : null, r.locked ? h("span", { class: "pill lock" }, "abgeschlossen") : h("span", { class: "muted" }, "›"))))); };
-    q.addEventListener("input", draw); root.append(q, h("div", { style: "height:8px" }), list); draw();
-    if (rs.length) root.append(h("div", { style: "margin-top:14px" }, h("button", { onclick: () => exportCSV(p) }, "Alle Berichte als CSV (Excel)")));
+    q.addEventListener("input", draw); root.append(q, h("div", { style: "height:8px" }), list); if (csv) root.append(csv); draw();
   }
   root.append(h("div", { style: "margin-top:28px" }, h("button", { class: "danger small", onclick: async () => {
     if (!(await ask("Baustelle „" + p.name + "“ mit allen Berichten und Fotos endgültig löschen?"))) return;
@@ -488,7 +530,7 @@ const DEFAULT_TAETIGKEITEN = ["Kabel verlegt", "Leerrohre verlegt", "Schlitze ge
   "Kabeltrasse / Kabelrinne montiert", "Brandschott gesetzt", "Leitungen eingezogen", "Leitungen abgesetzt und aufgelegt", "Zählerschrank montiert", "Zählerplatz verdrahtet", "Unterverteiler montiert", "Verteiler verdrahtet", "Verteiler beschriftet",
   "Potentialausgleich installiert", "Fundamenterder / Erdung angeschlossen", "Schalter montiert", "Steckdosen montiert", "Leuchten montiert", "Außenleuchten montiert", "Bewegungsmelder installiert", "Netzwerkdosen / Datenleitung installiert",
   "Antennen- / TV-Dosen montiert", "Klingel / Türsprechanlage installiert", "Rauchmelder montiert", "Herdanschluss hergestellt", "Geräteanschluss hergestellt", "Wallbox installiert", "PV-Anlage / Wechselrichter angeschlossen", "KNX / Smart-Home programmiert",
-  "Sichtprüfung durchgeführt", "Messungen nach VDE 0100-600 durchgeführt", "Messungen durchgeführt nach DIN VDE 0105-100", "Prüfprotokoll erstellt", "Fehlersuche durchgeführt", "Aufmaß genommen", "Material gerichtet", "Baustelle aufgeräumt", "Einweisung / Übergabe"];
+  "Sichtprüfung durchgeführt", "Messungen nach VDE 0100-600 durchgeführt", "Messungen nach DIN VDE 0105-100 durchgeführt", "Prüfprotokoll erstellt", "Fehlersuche durchgeführt", "Aufmaß genommen", "Material gerichtet", "Baustelle aufgeräumt", "Einweisung / Übergabe durchgeführt"];
 function wLabel(w) { if (!w) return ""; return [w.cond, (w.tmin !== "" || w.tmax !== "") ? [w.tmin, w.tmax].filter(x => x !== "").join(" bis ") + " °C" : ""].filter(Boolean).join(", "); }
 const leistungenList = r => (Array.isArray(r.leistungen) ? r.leistungen : []).map(x => (x.text || "").trim()).filter(Boolean);
 function deviceText(x) {
@@ -525,6 +567,8 @@ function pick(title, options, cur, numeric) { // Auswahlfenster mit Suche. Neue 
     const draw = () => { list.replaceChildren(); const t = q.value.trim(), tl = t.toLowerCase();
       if (t && !options.some(o => o.toLowerCase() === tl)) list.append(h("button", { class: "list-item new", onclick: () => close(t) }, "+ „" + t + "“ neu hinzufügen"));
       options.filter(o => !tl || o.toLowerCase().includes(tl)).forEach(o => list.append(h("button", { class: "list-item" + (o === cur ? " sel" : ""), onclick: () => close(o) }, o))); };
+    const fit = () => { const vh = (window.visualViewport ? window.visualViewport.height : window.innerHeight); list.style.maxHeight = Math.max(120, Math.round(vh - 300)) + "px"; };
+    fit(); if (window.visualViewport) { window.visualViewport.addEventListener("resize", fit); } // Liste passt sich an, wenn die Tastatur aufgeht
     q.addEventListener("input", draw); q.addEventListener("keydown", e => { if (e.key === "Enter" && q.value.trim()) close(q.value.trim()); });
     m = modal([h("h2", { style: "margin-bottom:10px" }, title), q, list, h("div", { class: "acts" }, cur ? h("button", { class: "danger", onclick: () => close("") }, "Leeren") : null, h("button", { onclick: () => close(null) }, "Abbrechen"))]); draw(); });
 }
@@ -539,6 +583,12 @@ async function viewReport() {
   const r = S.reports.find(x => x.id === nav.rid), p = r && proj(r.projectId); if (!r || !p) { nav.view = "home"; return viewHome(); }
   migrate(r); await loadPhotos([...r.fotos.map(f => f.id), ...fixPhotoIds(r)]); const root = h("div");
   if (r.locked || nav.mode === "maengel") return viewDocument(r, p, root, nav.mode === "maengel");
+  if (S.openFor !== r.id) { // Beim Öffnen eines Berichts: nur Karten mit Inhalt sind aufgeklappt, leere sind zu. Danach gilt, was du selbst auf- oder zuklappst.
+    const w = r.weather || {}, pr = r.pruef || {}, has = {
+      wetter: !!(w.cond || w.tmin || w.tmax || w.wind), personal: r.personal.some(x => x.name), geraete: r.geraete.some(x => x.name), leistungen: leistungenList(r).length > 0,
+      lieferungen: r.lieferungen.some(x => x.text), zaehler: r.zaehler.some(x => x.nr || x.stand || x.typ), pruef: (pr.rows || []).length > 0, besonderes: !!(r.besonderes || "").trim(),
+      anordnungen: !!(r.anordnungen || "").trim(), maengel: maengelOf(r).length > 0, fotos: r.fotos.length > 0, sign: !!(r.signBL || r.signAG) };
+    S.open = has; S.openFor = r.id; }
   const EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>', EYE_OFF = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
   const sec = (key, title, badge, body, warn) => { r.hidden = r.hidden || {}; const canHide = !NOHIDE.includes(key), eye = h("button", { class: "eye", type: "button" }), det = h("details", { class: "sec" + (r.hidden[key] ? " off" : ""), open: S.open[key] ? true : null, ontoggle: e => { S.open[key] = e.target.open; } });
     const paint = anim => { setIcon(eye, r.hidden[key] ? EYE_OFF : EYE, anim === true); eye.setAttribute("aria-label", r.hidden[key] ? "Im Bericht einblenden" : "Im abgeschlossenen Bericht ausblenden"); det.classList.toggle("off", !!r.hidden[key]); };
@@ -559,7 +609,7 @@ async function viewReport() {
   const del = (arr, i) => h("button", { class: "small danger", "aria-label": "Zeile entfernen", onclick: () => { arr.splice(i, 1); saveR(r); render(); } }, "✕");
   const add = (arr, tmpl, label) => h("button", { class: "small", onclick: () => { arr.push({ ...tmpl, id: uid() }); saveR(r); render(); } }, label);
   const empty = (arr, t) => arr.length ? null : h("div", { class: "empty" }, t), fld = (lab, el, cls) => h("div", { class: cls || "grow" }, h("label", {}, lab), el);
-  root.append(topbar(fmtDate(r.date), () => go("project", p.id)), h("p", { class: "muted", style: "margin:8px 0 0" }, p.name));
+  root.append(topbar(fmtDate(r.date), () => nav.from === "maengel" ? go("maengel") : nav.from === "home" ? go("home") : go("project", p.id)), h("p", { class: "muted", style: "margin:8px 0 0" }, p.name));
   if (S.settings.diktat && SR) { const segs = []; root.append(h("div", { style: "margin:12px 0" }, dictate(t => segs.push(t), () => { if (segs.length) diktatReview(r, p, segs.splice(0).join(". ")); }, "Ganzen Bericht diktieren", "primary"))); }
 
   const wchips = h("div", { class: "chips pick", role: "radiogroup", "aria-label": "Wetter" });
@@ -652,7 +702,7 @@ function viewReport2(r, p, root, u) {
   return root;
 }
 function viewDocument(r, p, root, mm) { // abgeschlossener Bericht: sieht aus wie ein Dokument. mm = geöffnet aus dem Mängel-Tab
-  root.append(topbar(fmtDate(r.date), () => nav.from === "maengel" ? go("maengel") : go("project", p.id), r.locked ? h("span", { class: "pill lock" }, "abgeschlossen") : null));
+  root.append(topbar(fmtDate(r.date), () => nav.from === "maengel" ? go("maengel") : nav.from === "home" ? go("home") : go("project", p.id), r.locked ? h("span", { class: "pill lock" }, "abgeschlossen") : null));
   const doc = h("article", { class: "doc" }); doc.innerHTML = reportHTML(r, p); doc.querySelectorAll("img[data-fid]").forEach(im => { im.style.cursor = "zoom-in"; im.addEventListener("click", () => viewPhoto({ id: im.dataset.fid })); }); root.append(doc);
   if (mm) root.append(h("div", { class: "bar" }, h("div", { class: "in" }, h("button", { class: "primary", onclick: () => fixDialog(r, p) }, "Mängel beheben" + (openCount(r) ? " (" + openCount(r) + " offen)" : "")))));
   else root.append(h("div", { class: "bar" }, h("div", { class: "in" }, h("button", { class: "primary", onclick: e => pdfReport(r, p, e.currentTarget) }, "PDF"),
@@ -1237,7 +1287,7 @@ function swPreview() { // die Seite, auf die "zurück" führt (nur anzeigen, nic
   try { const v = nav.view; if (S.locked) return null;
     if (v === "project" || v === "maengel" || v === "settings") return viewHome();
     if (v === "privacy") return viewSettings();
-    if (v === "report") return nav.from === "maengel" ? viewMaengelAll() : (proj(nav.pid) ? viewProject() : null);
+    if (v === "report") return nav.from === "maengel" ? viewMaengelAll() : nav.from === "home" ? viewHome() : (proj(nav.pid) ? viewProject() : null);
   } catch (e) { } return null;
 }
 function swEnd() { if (!G) return; $app.classList.remove("sw", "sy"); $app.style.removeProperty("--sx"); $app.style.removeProperty("--sy"); [G.prev, G.page, G.next, G.ptr].forEach(e => e && e.remove()); G = null; }

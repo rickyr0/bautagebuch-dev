@@ -49,6 +49,7 @@ with sync_playwright() as p:
     rows = [{"timestamp": "%sT%02d:00:00+01:00" % (day, h), "source_id": 1, "temperature": 5 + h / 4, "wind_speed": 12, "cloud_cover": 20, "precipitation": 0, "condition": "dry"} for h in range(24)]
     def slow(route): time.sleep(0.9); route.fulfill(status=200, content_type="application/json", body=json.dumps({"weather": rows}))
     pg.route("https://api.brightsky.dev/**", slow)
+    pg.locator("details.sec", has_text="Wetter").first.locator("summary").click(); pg.wait_for_timeout(500)  # neue leere Berichte starten mit zugeklappten Karten
     wb = pg.get_by_role("button", name="Wetter online abrufen"); wb.click(); pg.locator(".modal:not(.closing)").get_by_role("button", name="Abrufen").click()
     pg.wait_for_selector("button.busy", timeout=3000); lab = txt(pg, "button.busy")
     check("Wetter: Fortschritt am Knopf ('Standort …' oder 'Wetter wird geladen …')", "Standort" in lab or "Wetter wird geladen" in lab, lab)
