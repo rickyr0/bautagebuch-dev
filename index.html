@@ -103,6 +103,16 @@ details.sec .body{padding:0 14px 14px}
 .modal .box{background:var(--card);border-radius:8px;padding:18px;max-width:440px;width:100%;border:2px solid var(--ink);max-height:92vh;overflow:auto}
 .modal .box.wide{max-width:900px}
 .modal .acts{display:flex;gap:8px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap}
+/* Erfolg bestätigen (Runde 3): Haken zeichnet sich in ca. 0,3 s, das Element pulsiert einmal. Nur bei seltenen, besonderen Momenten. */
+@keyframes tickDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes pulseToast{0%{transform:translateX(-50%) scale(.94);opacity:0}30%{opacity:1}55%{transform:translateX(-50%) scale(1.07)}100%{transform:translateX(-50%) scale(1)}}
+@keyframes pulseBox{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+.ckicon{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ok);color:#fff;flex:0 0 24px}
+.ckicon .tick{stroke-dasharray:1;stroke-dashoffset:1;animation:tickDraw .3s .1s ease-out forwards}
+.toast.ok{width:max-content;display:flex;align-items:center;gap:10px;animation:pulseToast .35s ease-out both}
+h2.okh{display:flex;align-items:center;gap:10px}
+h2.okh .ckicon{animation:pulseBox .35s .1s ease-out both}
+@media (prefers-reduced-motion:reduce){.ckicon .tick{stroke-dashoffset:0}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;z-index:30;font-weight:600;max-width:90%}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 .stat{flex:1 1 110px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:10px}

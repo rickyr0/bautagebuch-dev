@@ -1,7 +1,7 @@
 /* Service Worker: legt die App-Dateien im Handy ab, damit sie ohne Netz startet.
    Bei einer neuen App-Version die Zahl bei CACHE erhöhen. */
 const DEV = true; // Dev-Version. Für Live: false (und siehe README)
-const CACHE = DEV ? "bautagebuch-dev-v4" : "bautagebuch-v12";
+const CACHE = DEV ? "bautagebuch-dev-v5" : "bautagebuch-v12";
 const PREFIX = DEV ? "bautagebuch-dev-" : "bautagebuch-v"; // nur eigene Caches anfassen, nie die der anderen App
 const FILES = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 

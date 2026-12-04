@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.3.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.4.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -61,7 +61,16 @@ function linkify(text) { // Telefonnummern antippbar machen
   while ((m = re.exec(text))) { out.push(text.slice(last, m.index)); out.push(h("a", { href: "tel:" + m[1].replace(/[^\d+]/g, "") }, m[1])); last = m.index + m[1].length; }
   out.push(text.slice(last)); return out;
 }
-function toast(msg) { const t = h("div", { class: "toast", role: "status" }, msg); document.body.append(t); setTimeout(() => t.remove(), 3200); }
+/* Meldungen. Eine neue Meldung ersetzt die alte sofort (nichts stapelt sich mehr).
+   toast(text)       = einfache Meldung, ohne Animation (für häufige Dinge wie das Auge)
+   toast(text, true) = Erfolg: Haken zeichnet sich, die Meldung pulsiert einmal (nur für seltene, besondere Momente) */
+let toastTimer = null;
+const checkIcon = () => { const s = h("span", { class: "ckicon", "aria-hidden": "true" }); s.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; return s; };
+function toast(msg, ok) {
+  document.querySelectorAll(".toast[data-t]").forEach(e => e.remove()); clearTimeout(toastTimer);
+  const t = h("div", { class: "toast" + (ok ? " ok" : ""), role: "status", "data-t": "1" }, ...(ok ? [checkIcon(), msg] : [msg]));
+  document.body.append(t); toastTimer = setTimeout(() => t.remove(), 3200);
+}
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* Dialog: Der Hintergrund wird sanft abgedunkelt und leicht unscharf, der Dialog schiebt kurz herein.
    Beim Schließen läuft das rückwärts (ca. 0,17 s). Wer m.remove() aufruft, merkt davon nichts: das Element
@@ -170,7 +179,7 @@ async function setPin() {
   if (!/^\d{4,}$/.test(a)) return toast("Die PIN braucht mindestens 4 Ziffern");
   const b = await promptText("PIN wiederholen", "PIN", { password: true, numeric: true, ok: "Speichern" }); if (b == null) return;
   if (a !== b) return toast("Die beiden PINs sind verschieden");
-  const salt = toB64(crypto.getRandomValues(new Uint8Array(16))); S.settings.pin = { salt, hash: await pinHash(a, salt) }; saveSettings(); await flush(); toast("App-Sperre ist an"); render(); await makeRecovery();
+  const salt = toB64(crypto.getRandomValues(new Uint8Array(16))); S.settings.pin = { salt, hash: await pinHash(a, salt) }; saveSettings(); await flush(); toast("App-Sperre ist an", true); render(); await makeRecovery();
 }
 /* Wiederherstellungscode: einzige Möglichkeit, eine vergessene PIN zu umgehen (ohne Datenverlust). Gespeichert wird nur ein Hash. */
 const REC_AL = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", recNorm = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -178,7 +187,7 @@ function newRecCode() { const b = crypto.getRandomValues(new Uint8Array(12)); le
 async function makeRecovery() {
   const code = newRecCode(), salt = toB64(crypto.getRandomValues(new Uint8Array(16)));
   S.settings.rec = { salt, hash: await pinHash(recNorm(code), salt) }; saveSettings(); await flush();
-  await new Promise(res => { let m; const cp = h("button", { onclick: async () => { try { await navigator.clipboard.writeText(code); toast("Code kopiert"); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben."); } } }, "Code kopieren");
+  await new Promise(res => { let m; const cp = h("button", { onclick: async () => { try { await navigator.clipboard.writeText(code); toast("Code kopiert", true); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben."); } } }, "Code kopieren");
     m = modal([h("h2", { style: "margin-bottom:8px" }, "Wiederherstellungscode"), h("p", {}, "Wenn du die PIN vergisst, kommst du nur mit diesem Code wieder in die App, ohne Daten zu verlieren. Schreibe ihn auf oder speichere ihn an einem sicheren Ort, zum Beispiel in einem Passwortmanager. Er wird nur jetzt angezeigt."),
       h("p", { style: "font:700 24px/1.3 monospace;letter-spacing:.06em;text-align:center;margin:14px 0", "aria-label": "Wiederherstellungscode" }, code), h("p", { class: "muted", style: "font-size:13px" }, "Wer den Code hat, kann die App-Sperre aufheben. Gib ihn nicht weiter."),
       h("div", { class: "acts" }, cp, h("button", { class: "primary", onclick: () => { m.remove(); res(); } }, "Habe ich gesichert"))]); });
@@ -194,7 +203,7 @@ async function bioEnable() {
     pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: res }, attestation: "none", timeout: 120000 } });
   let c, err;
   for (const res of ["preferred", "discouraged"]) { try { c = await navigator.credentials.create(opts(res)); break; } catch (e) { err = e; if (e && e.name === "NotAllowedError" && /gesture|activated/i.test(e.message || "")) break; } }
-  if (c) { S.settings.faceId = toB64(c.rawId); saveSettings(); await flush(); toast("Face ID ist eingerichtet"); render(); return; }
+  if (c) { S.settings.faceId = toB64(c.rawId); saveSettings(); await flush(); toast("Face ID ist eingerichtet", true); render(); return; }
   const txt = (err && err.name || "Fehler") + (err && err.message ? ": " + err.message : ""); let m;
   m = modal([h("h2", { style: "margin-bottom:8px" }, "Face ID konnte nicht eingerichtet werden"), h("p", {}, "Prüfe auf dem iPhone: Einstellungen > dein Name > iCloud > Passwörter und Schlüsselbund muss an sein, und Face ID muss für Passwörter erlaubt sein. Öffne die App danach neu und versuche es noch einmal."),
     h("p", { class: "muted", style: "font-size:13px;word-break:break-word" }, "Technische Meldung: " + txt), h("p", { class: "muted", style: "font-size:13px" }, "Wenn es weiter nicht geht, bleibt die PIN. Die Sperre deines Handys schützt zusätzlich."), h("div", { class: "acts" }, h("button", { class: "primary", onclick: () => m.remove() }, "OK"))]);
@@ -311,7 +320,7 @@ function editProject(p) {
     h("div", { class: "grid", style: "grid-template-columns:1fr" }, fld("name", "Bezeichnung", "z. B. Zwei-Zimmer-Wohnung Musterstr. 5"), fld("adresse", "Adresse"), fld("auftraggeber", "Auftraggeber"), fld("bauleiter", "Bauleiter / Ersteller"), h("div", {}, h("label", { for: "pf-kontakte" }, "Kontakte"), f.kontakte)),
     h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Abbrechen"), h("button", { class: "primary", onclick: () => {
       const name = f.name.value.trim(); if (!name) { f.name.focus(); return toast("Bitte eine Bezeichnung eingeben"); }
-      for (const k in f) p[k] = f[k].value.trim(); if (isNew) S.projects.push(p); saveP(p); flush().then(() => { m.remove(); render(); }); } }, "Speichern"))]);
+      for (const k in f) p[k] = f[k].value.trim(); if (isNew) S.projects.push(p); saveP(p); flush().then(() => { m.remove(); render(); toast(isNew ? "Baustelle angelegt" : "Baustelle gespeichert", true); }); } }, "Speichern"))]);
   f.name.focus();
 }
 function maengelChoice(p, m, from) { // Mangel angetippt: Bericht ansehen oder direkt beheben
@@ -564,7 +573,7 @@ function viewReport2(r, p, root, u) {
 
   root.append(sec("sign", "Unterschriften", r.signBL ? "unterschrieben" : "", h("div", {}, sigField(r, "signBL", "Obermonteur"))));
   root.append(h("div", { class: "bar" }, h("div", { class: "in" }, h("button", { onclick: () => pdfReport(r, p) }, "PDF"),
-    h("button", { class: "primary", onclick: async () => { if (!r.signBL) { S.open.sign = true; render(); return toast("Bitte zuerst als Obermonteur unterschreiben"); } if (await ask("Bericht abschließen? Danach sind keine Änderungen mehr möglich, bis du die Bearbeitung wieder aktivierst.", "Abschließen", false)) { cleanEmpty(r); r.locked = true; r.lockedAt = new Date().toISOString(); saveR(r); render(); } } }, "Abschließen"),
+    h("button", { class: "primary", onclick: async () => { if (!r.signBL) { S.open.sign = true; render(); return toast("Bitte zuerst als Obermonteur unterschreiben"); } if (await ask("Bericht abschließen? Danach sind keine Änderungen mehr möglich, bis du die Bearbeitung wieder aktivierst.", "Abschließen", false)) { cleanEmpty(r); r.locked = true; r.lockedAt = new Date().toISOString(); saveR(r); render(); toast("Bericht abgeschlossen", true); } } }, "Abschließen"),
     h("button", { class: "danger", "aria-label": "Bericht löschen", onclick: async () => { if (await ask("Diesen Bericht mit allen Fotos endgültig löschen?")) { await deleteReport(r); go("project", p.id); } } }, "Löschen"))));
   return root;
 }
@@ -603,7 +612,7 @@ function fixDialog(r, p, pre) {
 }
 function fixDone(r, p, mg) { // nach dem Beheben: PDFs anbieten. Das Speichern braucht auf dem iPhone einen Tipp, deshalb als Knopf.
   let m; const left = openCount(r);
-  m = modal([h("h2", { style: "margin-bottom:6px" }, "Mangel behoben"), h("p", {}, left ? "Noch " + left + " Mangel" + (left === 1 ? "" : "e") + " in diesem Bericht offen." : "Alle Mängel dieses Berichts sind behoben. Der Bericht ist mängelfrei."),
+  m = modal([h("h2", { class: "okh", style: "margin-bottom:6px" }, checkIcon(), "Mangel behoben"), h("p", {}, left ? "Noch " + left + " Mangel" + (left === 1 ? "" : "e") + " in diesem Bericht offen." : "Alle Mängel dieses Berichts sind behoben. Der Bericht ist mängelfrei."),
     h("button", { class: "primary", style: "width:100%;margin-bottom:8px", onclick: () => pdfReport(r, p) }, "Bericht als PDF speichern"), h("button", { style: "width:100%", onclick: () => pdfFix(r, p, mg) }, "Nur die Behebung als PDF speichern"),
     h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Schließen"))]);
 }
@@ -668,7 +677,7 @@ async function fetchWeather(r) { // Daten des Deutschen Wetterdienstes (DWD), ge
       else if (tmax != null && tmax < 0) cond = "Frost"; else if (cloud != null) cond = cloud < 30 ? "Sonnig" : cloud < 60 ? "Heiter" : "Bewölkt";
       if (cond) r.weather.cond = cond; if (tv.length) { r.weather.tmin = String(Math.round(Math.min(...tv))); r.weather.tmax = String(Math.round(Math.max(...tv))); }
       if (wv.length) { const w = wv.reduce((a, b) => a + b, 0) / wv.length; r.weather.wind = (w < 20 ? "schwach" : w < 40 ? "mäßig" : w < 60 ? "stark" : "Sturm") + " (Ø " + Math.round(w) + " km/h)"; }
-      saveR(r); render(); toast("Wetter eingetragen (Quelle: DWD)");
+      saveR(r); render(); toast("Wetter eingetragen (Quelle: DWD)", true);
     } catch (e) { toast("Wetter-Abruf fehlgeschlagen: " + e.message); }
   }, err => toast("Standort nicht verfügbar: " + err.message), { timeout: 12000, maximumAge: 600000 });
 }
@@ -946,7 +955,7 @@ async function importBackup(file) {
     if (!(await ask("Sicherung einlesen? Es sind " + o.projects.length + " Baustellen und " + o.reports.length + " Berichte enthalten. Einträge mit gleicher Kennung werden überschrieben, alles andere bleibt.", "Einlesen", false))) return;
     for (const p of o.projects) await DB.put("projects", p); for (const r of o.reports) await DB.put("reports", migrate(r)); for (const f of photos) await DB.put("photos", f);
     if (o.settings) { const keep = { pin: S.settings.pin, lastBackup: S.settings.lastBackup }; await DB.put("kv", { ...o.settings, ...keep, id: "settings" }); }
-    Object.keys(PU).forEach(k => { URL.revokeObjectURL(PU[k]); delete PU[k]; }); await loadAll(); applyTheme(); toast("Sicherung eingelesen"); render();
+    Object.keys(PU).forEach(k => { URL.revokeObjectURL(PU[k]); delete PU[k]; }); await loadAll(); applyTheme(); toast("Sicherung eingelesen", true); render();
   } catch (e) { toast("Einlesen fehlgeschlagen: " + e.message); }
 }
 
@@ -969,7 +978,7 @@ function sigFull(r, key, label, obj, done) {
   const close = () => { removeEventListener("resize", size); ov.remove(); document.body.style.overflow = document.querySelector(".modal") ? "" : ""; };
   const ov = h("div", { class: "fs", style: "z-index:60", role: "dialog", "aria-modal": "true", "aria-label": "Unterschrift " + label }, h("div", { style: "padding:10px 12px 0;font-weight:700" }, "Unterschrift: " + label), wrap,
     h("div", { class: "acts" }, h("button", { onclick: close }, "Abbrechen"), h("button", { onclick: () => { strokes = []; dirty = false; paint(); } }, "Neu"),
-      h("button", { class: "primary", onclick: () => { if (!dirty || !strokes.length) return toast("Bitte erst unterschreiben"); o[key] = cv.toDataURL("image/png"); o[key + "At"] = new Date().toISOString(); saveR(r); close(); (done || render)(); } }, "Bestätigen")));
+      h("button", { class: "primary", onclick: () => { if (!dirty || !strokes.length) return toast("Bitte erst unterschreiben"); o[key] = cv.toDataURL("image/png"); o[key + "At"] = new Date().toISOString(); saveR(r); close(); (done || render)(); toast("Unterschrift gespeichert", true); } }, "Bestätigen")));
   document.body.append(ov); document.body.style.overflow = "hidden"; addEventListener("resize", size); size();
 }
 async function viewPhoto(f) { // einziger Ort, an dem gezoomt werden darf. Das Bild kann nie aus dem Sichtfeld geschoben werden.
