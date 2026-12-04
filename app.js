@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.4.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.5.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -1129,10 +1129,35 @@ let _sx = null, _sy = 0, _st = null; // Wischen nach rechts = zurück
 document.addEventListener("touchstart", e => { if (e.touches.length !== 1) { _sx = null; return; } _sx = e.touches[0].clientX; _sy = e.touches[0].clientY; _st = e.target; }, { passive: true });
 document.addEventListener("touchend", e => { if (_sx == null) return; const t = e.changedTouches[0], dx = t.clientX - _sx, dy = t.clientY - _sy; _sx = null;
   if (dx > 90 && Math.abs(dy) < 60 && dx > 2 * Math.abs(dy) && !document.querySelector(".fs,.modal") && !(_st && _st.closest && _st.closest("input,textarea,select,canvas,.chips"))) { const b = document.querySelector("header.top .back"); if (b) b.click(); } }, { passive: true });
+/* ---------- Updates: nur auf Knopfdruck ----------
+   Die App läuft immer auf dem Datei-Stand, auf den sie "gepinnt" ist (Cache + Eintrag "pin", siehe sw.js).
+   Eine neue Version erscheint nur als Hinweis. Erst "Jetzt aktualisieren" lädt alle neuen Dateien und stellt um.
+   Klappt das Laden nicht (kein Netz), bleibt alles beim alten Stand. */
+const APP_FILES = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const META_CACHE = CFG.cachePrefix + "meta";
+async function fetchAllInto(name) { // alle Dateien frisch aus dem Netz in einen neuen Cache; erst wenn ALLES da ist, gilt er
+  await caches.delete(name); const c = await caches.open(name);
+  try { for (const f of APP_FILES) { const res = await fetch(f, { cache: "reload" }); if (!res.ok) throw new Error(f + " " + res.status); await c.put(f, res); } }
+  catch (e) { await caches.delete(name); throw e; } // halb geladen = wegwerfen
+}
+const pinTo = async name => (await caches.open(META_CACHE)).put("pin", new Response(name));
+async function seedPin() { // erster Start (oder Cache fehlt): den aktuellen Stand als gültig festhalten
+  if (!("caches" in window)) return;
+  try { const r = await (await caches.open(META_CACHE)).match("pin"), n = r ? await r.text() : null; if (n && await caches.has(n)) return;
+    const name = CFG.cachePrefix + VERSION; await fetchAllInto(name); await pinTo(name); } catch (e) { }
+}
+async function applyUpdate(version) {
+  const name = CFG.cachePrefix + version; await fetchAllInto(name); await pinTo(name); // erst jetzt wechselt der Stand
+  for (const k of await caches.keys()) if (k.startsWith(CFG.cachePrefix) && k !== name && k !== META_CACHE) await caches.delete(k);
+  location.reload();
+}
 async function checkUpdate() { // genau eine Abfrage beim Start. Es werden keine Daten gesendet, nur version.json von dieser App geladen
   try { const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (!res.ok) return; const j = await res.json(); const vn = s => String(s).split(".").map(Number);
     const a = vn(j.version), b = vn(VERSION); if (a.some((x, i) => x > b[i]) && (a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))))) {
-      document.body.append(h("div", { class: "toast", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap", role: "status" }, "Neue Version " + j.version + " verfügbar.", h("button", { class: "small", onclick: async () => { try { for (const k of await caches.keys()) if (k.startsWith(CFG.cachePrefix)) await caches.delete(k); const rg = await navigator.serviceWorker.getRegistration(); if (rg) await rg.unregister(); } catch (e) { } location.reload(); } }, "Jetzt aktualisieren"))); } } catch (e) { }
+      const t = h("div", { class: "toast", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap", role: "status" }, "Neue Version " + j.version + " verfügbar.");
+      const btn = h("button", { class: "small", onclick: async () => { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";
+        try { await applyUpdate(j.version); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; t.firstChild.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; } } }, "Jetzt aktualisieren");
+      t.append(btn); document.body.append(t); } } catch (e) { }
 }
 
 /* ---------- 5d. Einstellungen und Datenschutz ---------- */
@@ -1197,11 +1222,9 @@ function markDev() { // nur in der Dev-Version: Band oben, Titel, Farbe
   try {
     await DB.open(); await loadAll(); applyTheme(); if (S.settings.pin) S.locked = true;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-    await render(false); setTimeout(checkUpdate, 1500);
+    await render(false); seedPin().then(() => setTimeout(checkUpdate, 1000));
   } catch (e) { $app.replaceChildren(h("div", { class: "notice alert" }, "Der Speicher des Browsers ist nicht verfügbar (" + (e && e.message) + "). Im privaten Modus kann die App keine Daten sichern. Öffne sie in einem normalen Browserfenster.")); return; }
   if ("serviceWorker" in navigator) {
-    const had = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) document.body.append(h("div", { class: "toast", style: "display:flex;gap:10px;align-items:center" }, "Neue Version bereit.", h("button", { class: "small", onclick: () => location.reload() }, "Neu laden"))); });
     navigator.serviceWorker.register("sw.js").catch(() => { });
   }
 })();

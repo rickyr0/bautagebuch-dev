@@ -4,6 +4,7 @@ import sys, os, json, tempfile
 from playwright.sync_api import sync_playwright, expect
 BASE = "http://localhost:8765"; LIVE = BASE + "/bautagebuch/"; DEV = BASE + "/bautagebuch-dev/"
 ok = True
+VERS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "version.json")))["version"]
 def check(name, cond, info=""):
     global ok; ok &= bool(cond); print(("OK    " if cond else "FEHLER"), name, info if not cond else "")
 
@@ -51,7 +52,7 @@ with sync_playwright() as p:
     dev_sw = dev.evaluate("navigator.serviceWorker.getRegistration().then(r=>r&&r.scope)")
     check("Service-Worker-Bereiche getrennt", live_sw == LIVE and dev_sw == DEV, (live_sw, dev_sw))
     caches_ = live.evaluate("caches.keys()")
-    check("Eigener Cache-Name in Dev", "bautagebuch-dev-v5" in caches_ and "bautagebuch-v12" in caches_, caches_)
+    check("Eigener Cache-Name in Dev", "bautagebuch-dev-" + VERS in caches_ and "bautagebuch-dev-meta" in caches_ and "bautagebuch-v12" in caches_, caches_)
 
     # 5) Dev-App räumt den Cache der Live-App nicht ab (Dev-Update-Aufräumen)
     dev.evaluate("caches.open('bautagebuch-v99-test')")  # fremder Cache der Live-Reihe

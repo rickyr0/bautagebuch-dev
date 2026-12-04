@@ -13,13 +13,17 @@ In `sw.js` ganz oben: `const DEV = true;` (Live: `false`).
 
 ## Was beim Übernehmen auf Live anders ist (Checkliste)
 1. `app.js`: `DEV = false`, Versionsnummer in `CFG` (Live-Zweig) erhöhen.
-2. `sw.js`: `DEV = false`, Cache-Zahl `bautagebuch-v..` erhöhen.
+2. `sw.js`: `DEV = false` (und Dateien `APP_FILES`/`CFG.cachePrefix` in app.js für Live prüfen).
 3. `index.html`: `<title>`, `apple-mobile-web-app-title` und `theme-color` wieder auf die Live-Werte (stehen als Kommentar daneben).
 4. Nicht übernehmen: `manifest.webmanifest`, die drei Symbole (`*.png`), `version.json`, dieses README, Ordner `tests/`. Die Live-Versionen dieser Dateien bleiben.
 5. `version.json` (Live) auf die neue Versionsnummer setzen.
 
+## Updates nur auf Knopfdruck (ab 0.5.0)
+Die App läuft immer auf dem Datei-Stand, auf den sie "gepinnt" ist (Cache `bautagebuch-dev-<Version>` plus Eintrag in `bautagebuch-dev-meta`). `sw.js` liefert nur diesen Stand aus und ändert sich künftig nicht mehr. Eine neue Version erscheint nur als Hinweis. Erst "Jetzt aktualisieren" lädt alle Dateien frisch (am 10-Minuten-Zwischenspeicher von GitHub Pages vorbei) und stellt um. Scheitert das Laden, bleibt der alte Stand. Dateiliste: `APP_FILES` in `app.js`. Neue Datei im Projekt? Dann dort eintragen.
+Beim Übernehmen auf Live muss auch `sw.js` ersetzt werden (Live bekommt damit dieselbe Technik und löscht dann nur noch eigene Caches).
+
 ## Versionsnummern
-Dev zählt eigenständig (0.1.0, 0.2.0, …). „Basis Live“ nennt den Live-Stand, auf dem die Dev-Version aufbaut.
+Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version` in `CFG` (app.js) und `version.json`. Die Cache-Zahl in `sw.js` gibt es nicht mehr. „Basis Live“ nennt den Live-Stand, auf dem die Dev-Version aufbaut.
 
 ## Tests
 `tests/serve.sh <Live-Ordner> <Dev-Ordner>` startet einen lokalen Server, der beide Apps wie auf GitHub Pages ausliefert. `python3 -I tests/test_isolation.py` prüft dann, dass Live und Dev sich nicht stören.
