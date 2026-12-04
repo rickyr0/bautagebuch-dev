@@ -50,6 +50,11 @@ button.danger{color:var(--warn);border-color:var(--warn)}
 button.active{background:var(--ink);color:var(--bg)}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
+/* Fortschritt am Knopf (Runde 4b): Drehkreis + Text, Knopf bleibt gleich breit und voll sichtbar */
+@keyframes spin{to{transform:rotate(360deg)}}
+button.busy:disabled{opacity:1;cursor:progress}
+button.busy{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+button.busy .spin{width:18px;height:18px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;flex:0 0 18px;animation:spin .8s linear infinite}
 input,textarea,select{font:16px var(--f-body);width:100%;padding:9px 10px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);min-height:var(--tap-s)}
 textarea{min-height:96px;resize:vertical}
 input[type=checkbox],input[type=radio]{width:auto;min-height:0}
