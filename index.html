@@ -186,10 +186,12 @@ button,.btn{border-radius:12px;border-width:1.5px}input,textarea,select{border-r
 details.sec summary .st{flex:0 1 auto}details.sec.off summary .st{text-decoration:line-through;opacity:.55}details.sec.off summary .eye{opacity:.6}
 .om{min-width:52px;font-weight:700}.om.on{background:var(--ink);color:var(--bg)}.doc h3{font-size:14px;margin:14px 0 4px}
 
+a.optlink{display:flex;align-items:center;justify-content:center;text-decoration:none}
 /* Lange auf ein Foto drücken öffnet nicht mehr das iPhone-Menü (Teilen, Kopieren, Text anzeigen) und kein Vergrößerungsbild */
 .photo img,.gal-i img,.fs.photo img,.doc img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
-a.maplink{display:inline-flex;align-items:center;gap:8px;min-height:var(--tap-s);margin-top:4px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;line-height:1.3}
-a.maplink svg{flex:0 0 20px}
+button.maplink{border:0;background:none;padding:0 0 0 0;border-radius:0;text-align:left}
+.maplink{display:inline-flex;align-items:center;gap:8px;min-height:var(--tap-s);margin-top:4px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;line-height:1.3}
+.maplink svg{flex:0 0 20px}
 /* Runde 6: Masken. Frische Fotos wischen von links nach rechts auf, das große Foto wächst als Kreis aus der Fingerstelle */
 @keyframes wipeIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 .reveal{animation:wipeIn .34s cubic-bezier(.2,.8,.25,1) both}

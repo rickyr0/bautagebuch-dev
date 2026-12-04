@@ -43,6 +43,8 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Bei „Bewegung reduzieren“ erscheint alles sofort. Test: tests/test_foto_gummi.py
 
 ## Adresse antippen und Foto-Maske (ab 0.9.1)
-- Auf der Baustellen-Seite ist die Adresse ein Link: iPhone öffnet Apple Karten, Android die Karten-App, sonst Google Maps im Browser. Erst beim Antippen wird die Adresse übergeben.
+- Auf der Baustellen-Seite ist die Adresse antippbar und öffnet eine Auswahl: Apple Karten (iPhone) bzw. Karten-App (Android), Google Maps, Adresse kopieren. Erst bei der Wahl wird die Adresse übergeben. Welche Apps installiert sind, kann eine Web-App nicht sehen.
 - Das große Foto wächst aus dem Vorschaubild und schrumpft beim Schließen dorthin zurück. Langes Drücken auf Fotos öffnet kein iPhone-Menü mehr.
 - Tests: tests/test_adresse.py, tests/test_foto_gummi.py
+
+- (0.9.2) Das große Foto fliegt nahtlos aus dem Vorschaubild und zurück: Bild wird verschoben, skaliert und auf den Ausschnitt des Vorschaubilds beschnitten, ohne Ruck am Ende.

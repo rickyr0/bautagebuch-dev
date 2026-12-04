@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.9.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.9.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -56,13 +56,20 @@ function h(tag, attrs, ...kids) {
   for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
   return el;
 }
-/* Adresse antippen = Karten-App öffnet. Es wird erst beim Antippen etwas an Karten/Maps übergeben (iPhone: Apple Karten, Android: Karten-App, sonst Google Maps im Browser). */
-function mapsUrl(adr) { const q = encodeURIComponent(adr), ua = navigator.userAgent || "";
-  if (/iPhone|iPad|iPod|Macintosh/.test(ua)) return "https://maps.apple.com/?q=" + q;
-  if (/Android/.test(ua)) return "geo:0,0?q=" + q;
-  return "https://www.google.com/maps/search/?api=1&query=" + q; }
-function mapLink(adr) { const a = h("a", { class: "maplink", href: mapsUrl(adr), rel: "noopener", "aria-label": "Adresse in Karten öffnen: " + adr });
-  a.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'; a.append(h("span", {}, adr)); return a; }
+/* Adresse antippen = Auswahl des Kartendienstes. Erst bei der Wahl wird etwas an Karten/Maps übergeben. Welche Apps installiert sind, kann eine Web-App nicht sehen: Apple Karten und Google Maps werden über Web-Links geöffnet (öffnet die App, wenn installiert, sonst den Browser). */
+function mapLink(adr) { // Antippen öffnet eine Auswahl: System-Karten, Google Maps oder Adresse kopieren
+  const b = h("button", { class: "maplink", type: "button", "aria-label": "Adresse in Karten öffnen: " + adr, onclick: () => mapChoice(adr) });
+  b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'; b.append(h("span", {}, adr)); return b; }
+function mapChoice(adr) {
+  const q = encodeURIComponent(adr), ua = navigator.userAgent || "", apple = /iPhone|iPad|iPod|Macintosh/.test(ua), droid = /Android/.test(ua); let m;
+  const opt = (label, href) => h("a", { class: "btn optlink", href, rel: "noopener", onclick: () => setTimeout(() => m.remove(), 50) }, label);
+  m = modal([h("h2", { style: "margin-bottom:6px" }, "Karten öffnen"), h("p", { class: "muted", style: "margin:0 0 10px" }, adr),
+    h("div", { style: "display:grid;gap:8px" },
+      apple ? opt("Apple Karten", "https://maps.apple.com/?q=" + q) : droid ? opt("Karten-App des Handys", "geo:0,0?q=" + q) : null,
+      opt("Google Maps", "https://www.google.com/maps/search/?api=1&query=" + q),
+      h("button", { onclick: async () => { try { await navigator.clipboard.writeText(adr); m.remove(); toast("Adresse kopiert", true); } catch (e) { toast("Kopieren nicht möglich. Bitte abschreiben.", "warn"); } } }, "Adresse kopieren")),
+    h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Abbrechen"))]);
+}
 function linkify(text) { // Telefonnummern antippbar machen
   const out = []; let last = 0; const re = /(\+?\d[\d ()\/-]{6,}\d)/g; let m;
   while ((m = re.exec(text))) { out.push(text.slice(last, m.index)); out.push(h("a", { href: "tel:" + m[1].replace(/[^\d+]/g, "") }, m[1])); last = m.index + m[1].length; }
@@ -1047,14 +1054,28 @@ async function viewPhoto(f) { // einziger Ort, an dem gezoomt werden darf. Das B
     if (pts.size === 2) { const [a, b] = [...pts.values()]; zoomTo(s0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (d0 || 1), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
     else if (sc > 1 && last) { tx += e.clientX - last[0]; ty += e.clientY - last[1]; apply(true); } last = [e.clientX, e.clientY]; });
   const up = e => { pts.delete(e.pointerId); last = null; if (pts.size === 1) last = [...pts.values()][0]; if (pts.size === 0) settle(); }; stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
-  let closing = false; const R = Math.hypot(innerWidth, innerHeight), circ = r => "circle(" + r + "px at " + lastPt.x + "px " + lastPt.y + "px)";
-  // Das große Foto wächst aus dem angetippten Vorschaubild und schrumpft beim Schließen wieder dorthin zurück
+  let closing = false;
+  // Das große Foto wächst aus dem angetippten Vorschaubild und schrumpft beim Schließen wieder genau dorthin zurück.
+  // Dabei wird das Bild selbst verschoben, skaliert und auf den Ausschnitt des Vorschaubilds beschnitten, damit es am Ende ohne Ruck nahtlos übergeht.
   const srcEl = (() => { const e = document.elementFromPoint(lastPt.x, lastPt.y); return e && e.closest ? (e.closest(".gal-i img, .photo img, img[data-fid]") || e.closest("img")) : null; })();
-  const boxMask = () => { if (srcEl && srcEl.isConnected) { const b = srcEl.getBoundingClientRect(); if (b.width > 0) return "inset(" + Math.max(0, b.top) + "px " + Math.max(0, innerWidth - b.right) + "px " + Math.max(0, innerHeight - b.bottom) + "px " + Math.max(0, b.left) + "px round 8px)"; } return "inset(" + lastPt.y + "px " + (innerWidth - lastPt.x) + "px " + (innerHeight - lastPt.y) + "px " + lastPt.x + "px round 8px)"; };
-  const close = () => { if (closing) return; closing = true; document.body.style.overflow = ""; if (reduceMotion() || !ov.animate) return ov.remove(); ov.animate([{ clipPath: "inset(0px 0px 0px 0px round 0px)" }, { clipPath: boxMask() }], { duration: 320, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }).finished.then(() => ov.remove(), () => ov.remove()); };
+  const thumbState = () => { // Zustand des Bildes, wenn es genau auf dem Vorschaubild liegt (null = Vorschaubild nicht mehr da)
+    if (!srcEl || !srcEl.isConnected) return null; const b = srcEl.getBoundingClientRect(), g = geo(), sb = stage.getBoundingClientRect(); if (b.width < 2 || !g.iw) return null;
+    const cover = getComputedStyle(srcEl).objectFit === "cover", s = cover ? Math.max(b.width / g.iw, b.height / g.ih) : Math.min(b.width / g.iw, b.height / g.ih);
+    const left = b.left + (b.width - g.iw * s) / 2, top = b.top + (b.height - g.ih * s) / 2, X0 = sb.left + g.l0, Y0 = sb.top + g.t0, cx = cover ? Math.max(0, (g.iw - b.width / s) / 2) : 0, cy = cover ? Math.max(0, (g.ih - b.height / s) / 2) : 0;
+    return { tf: "translate3d(" + (left - X0) + "px," + (top - Y0) + "px,0) scale(" + s + ")", clip: "inset(" + cy + "px " + cx + "px " + cy + "px " + cx + "px round " + (8 / s) + "px)" }; };
+  const fade = (els, from, to, ms, fill) => els.forEach(x => x && x.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: "ease", fill: fill || "none" }));
+  const full = () => ({ tf: "translate3d(" + tx + "px," + ty + "px,0) scale(" + sc + ")", clip: "inset(0px 0px 0px 0px round 0px)" });
+  const close = () => { if (closing) return; closing = true; document.body.style.overflow = ""; const th = thumbState(), rest = [...ov.querySelectorAll("p,.acts")];
+    if (reduceMotion() || !ov.animate) return ov.remove();
+    const fin = () => ov.remove(); ov.animate([{ backgroundColor: "#000" }, { backgroundColor: "rgba(0,0,0,0)" }], { duration: 300, easing: "ease", fill: "forwards" }); fade(rest, 1, 0, 160, "forwards");
+    if (!th) { fade([stage], 1, 0, 200, "forwards"); setTimeout(fin, 210); return; }
+    const f0 = full(); img.animate([{ transform: f0.tf, clipPath: f0.clip }, { transform: th.tf, clipPath: th.clip }], { duration: 340, easing: "cubic-bezier(.35,0,.2,1)", fill: "forwards" }).finished.then(fin, fin); };
   const ov = h("div", { class: "fs photo", role: "dialog", "aria-modal": "true", "aria-label": "Foto" }, stage, f.note ? h("p", { style: "color:#fff;padding:0 12px;margin:6px 0" }, f.note) : null, h("div", { class: "acts" }, h("button", { class: "primary", onclick: close }, "Schließen")));
-  document.body.append(ov); document.body.style.overflow = "hidden";
-  if (!reduceMotion() && ov.animate) ov.animate([{ clipPath: boxMask() }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], { duration: 420, easing: "cubic-bezier(.2,.8,.25,1)" }); // Foto wächst aus dem Vorschaubild heraus
+  ov.style.visibility = "hidden"; document.body.append(ov); document.body.style.overflow = "hidden";
+  const open = () => { ov.style.visibility = ""; if (reduceMotion() || !ov.animate) return; const th = thumbState(); const rest = [...ov.querySelectorAll("p,.acts")];
+    ov.animate([{ backgroundColor: "rgba(0,0,0,0)" }, { backgroundColor: "#000" }], { duration: 300, easing: "ease" }); fade(rest, 0, 1, 300);
+    if (!th) return fade([stage], 0, 1, 220); const f0 = full(); img.animate([{ transform: th.tf, clipPath: th.clip }, { transform: f0.tf, clipPath: f0.clip }], { duration: 420, easing: "cubic-bezier(.2,.8,.25,1)" }); };
+  (img.decode ? img.decode() : Promise.resolve()).then(open, open); // erst starten, wenn das Bild fertig geladen ist (sonst ist seine Größe noch 0)
 }
 function micAdd(r) { // Diktat: jeder erkannte Satz wird eine neue Tätigkeit. Eingetragen wird beim Stopp.
   const got = []; return dictate(v => got.push(v), () => { if (!got.length) return; got.splice(0).forEach(v => { const e = r.leistungen.find(x => !x.text); if (e) e.text = v; else r.leistungen.push({ id: uid(), text: v }); }); saveR(r); render(); });
