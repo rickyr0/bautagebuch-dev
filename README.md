@@ -53,3 +53,6 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Tippst du in einer Liste auf eine Baustelle oder einen Bericht, wächst die neue Seite aus genau diesem Eintrag (0,38 s); das alte Bild blendet darunter aus. Zurück bleibt das Hereingleiten von links.
 - Dialoge, die aus einem Listeneintrag oder aus der Adresse kommen, wachsen aus dem angetippten Element. Andere Dialoge behalten die normale Einblendung (häufige Aktionen bleiben bewusst ohne extra Effekt).
 - Bei „Bewegung reduzieren“ passiert nichts davon. Test: tests/test_erweitern.py
+
+## Abschnitte klappen weich (ab 0.10.1)
+- Die Abschnitte im Bericht klappen in 0,28 s auf und zu (Höhe läuft mit). Zum Entfernen: im Code „Abschnitt klappt weich auf und zu“ (Funktion sec in viewReport) löschen. Test: tests/test_aufklappen.py

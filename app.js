@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.10.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.10.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -543,7 +543,16 @@ async function viewReport() {
   const sec = (key, title, badge, body, warn) => { r.hidden = r.hidden || {}; const canHide = !NOHIDE.includes(key), eye = h("button", { class: "eye", type: "button" }), det = h("details", { class: "sec" + (r.hidden[key] ? " off" : ""), open: S.open[key] ? true : null, ontoggle: e => { S.open[key] = e.target.open; } });
     const paint = anim => { setIcon(eye, r.hidden[key] ? EYE_OFF : EYE, anim === true); eye.setAttribute("aria-label", r.hidden[key] ? "Im Bericht einblenden" : "Im abgeschlossenen Bericht ausblenden"); det.classList.toggle("off", !!r.hidden[key]); };
     eye.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); r.hidden[key] = !r.hidden[key]; saveR(r); paint(true); toast(r.hidden[key] ? "„" + title + "“ wird im Bericht und PDF nicht angezeigt" : "„" + title + "“ wird wieder angezeigt", "hint"); }); paint();
-    det.append(h("summary", {}, h("span", { class: "st" }, title), badge != null && badge !== "" ? h("span", { class: "badge" + (warn ? " warn" : "") }, String(badge)) : null, canHide ? eye : null), h("div", { class: "body" }, body)); return det; };
+    det.append(h("summary", {}, h("span", { class: "st" }, title), badge != null && badge !== "" ? h("span", { class: "badge" + (warn ? " warn" : "") }, String(badge)) : null, canHide ? eye : null), h("div", { class: "body" }, body)); 
+    const sum = det.querySelector("summary"), bodyEl = det.querySelector(".body"); let busy = false;
+    sum.addEventListener("click", e => { // Abschnitt klappt weich auf und zu (Höhe läuft mit); ohne Animation bei "Bewegung reduzieren"
+      if (reducedMotion() || !bodyEl.animate) return; e.preventDefault(); if (busy) return; busy = true;
+      const ease = { duration: 280, easing: "cubic-bezier(.3,.7,.2,1)" }, closeKf = { height: "0px", paddingBottom: "0px", opacity: 0 };
+      bodyEl.style.overflow = "hidden";
+      if (!det.open) { det.open = true; const hgt = bodyEl.offsetHeight; bodyEl.animate([closeKf, { height: hgt + "px", paddingBottom: getComputedStyle(bodyEl).paddingBottom, opacity: 1 }], ease).finished.then(done, done); }
+      else { det.classList.add("closing"); const hgt = bodyEl.offsetHeight; bodyEl.animate([{ height: hgt + "px", paddingBottom: getComputedStyle(bodyEl).paddingBottom, opacity: 1 }, closeKf], { ...ease, fill: "forwards" }).finished.then(() => { det.open = false; done(); }, () => { det.open = false; done(); }); }
+      function done() { det.classList.remove("closing"); bodyEl.style.overflow = ""; bodyEl.getAnimations().forEach(x => x.cancel()); busy = false; } });
+    return det; };
   const bind = (el, obj, key) => { el.addEventListener("input", () => { obj[key] = el.value; saveR(r); }); return el; };
   const inp = (obj, key, attrs) => bind(h("input", { ...attrs, value: obj[key] ?? "" }), obj, key);
   const sel = (obj, key, opts, label, blank) => { const s = h("select", { "aria-label": label }, blank != null ? h("option", { value: "" }, blank) : null, ...opts.map(o => h("option", { value: o }, o))); s.value = obj[key] || ""; s.addEventListener("change", () => { obj[key] = s.value; saveR(r); }); return s; };

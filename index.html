@@ -68,6 +68,7 @@ details.sec>summary::-webkit-details-marker{display:none}
 details.sec>summary::after{content:"";flex:0 0 auto;box-sizing:border-box;width:12px;height:12px;margin:-4px 6px 0 4px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg)}
 details.sec[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
 details.sec>summary:not(:has(.eye))::after{margin-left:auto}
+details.sec[open].closing>summary::after{transform:rotate(45deg);margin-top:-4px}
 details.sec .body{padding:0 14px 14px}
 .badge{font:600 13px var(--f-body);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:1px 9px;text-transform:none;letter-spacing:0;color:var(--muted)}
 .badge.warn{color:var(--warn);border-color:var(--warn)}
