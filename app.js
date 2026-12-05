@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.13.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.13.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -866,7 +866,7 @@ async function planViewer(p, pl) {
   const zoomAt = (cx, cy, ns) => { const b = stage.getBoundingClientRect(), x = cx - b.left, y = cy - b.top; ns = Math.min(maxS(), Math.max(fit, ns)); tx = x - (x - tx) * ns / s; ty = y - (y - ty) * ns / s; s = ns; apply(); };
   const toImg = e => { const b = stage.getBoundingClientRect(); return [(e.clientX - b.left - tx) / s, (e.clientY - b.top - ty) / s]; };
   const redraw = () => { ctx.clearRect(0, 0, W, H); drawMarks(ctx, marks); }, save = () => { pl.marks = marks; saveP(p); }; redraw();
-  const undo = h("button", { "aria-label": "Rückgängig", onclick: () => { if (!hist.length) return; marks.splice(0, marks.length, ...hist.pop()); redraw(); save(); } }, "↶ Zurück");
+  const doUndo = () => { if (!hist.length) return; marks.splice(0, marks.length, ...hist.pop()); redraw(); save(); };
   // Treffer-Prüfung: Text hat ein Rechteck, ein Strich wird auf Abstand zu seinen Linienstücken geprüft (großzügig, damit man mit dem Finger trifft)
   const textHit = (m, x, y, pad) => { ctx.font = "bold " + m.f + "px sans-serif"; const w = ctx.measureText(m.t).width; return x >= m.x - pad && x <= m.x + w + pad && y >= m.y - m.f - pad && y <= m.y + m.f * .3 + pad; };
   const segD = (px, py, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l)) : 0; return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); };
@@ -878,26 +878,37 @@ async function planViewer(p, pl) {
     if (pts.size > 2) return;
     if (mode === "pen") { const [x, y] = toImg(e); pushH(marks.slice()); cur = { k: "s", c: color, w: Math.max(1.5, 3.5 / s), p: [[x, y]] }; marks.push(cur); ctx.lineCap = "round"; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, cur.w / 2, 0, 7); ctx.fill(); }
     else if (mode === "eraser") { er = { snap: marks.slice(), hit: false }; eraseAt(e); }
-    else { const [x, y] = toImg(e), i = textAt(x, y); if (i >= 0) drag = { i, snap: marks.slice(), dx: x - marks[i].x, dy: y - marks[i].y, moved: false }; else tapStart = [e.clientX, e.clientY, performance.now()]; } }); // Text getroffen: verschieben statt Plan bewegen
+    else { const [x, y] = toImg(e), i = textAt(x, y); if (i >= 0) drag = { i, snap: marks.slice(), dx: x - marks[i].x, dy: y - marks[i].y, moved: false, sx: e.clientX, sy: e.clientY, t0: performance.now() }; else tapStart = [e.clientX, e.clientY, performance.now()]; } }); // Text getroffen: verschieben statt Plan bewegen
   stage.addEventListener("pointermove", e => { const o = pts.get(e.pointerId); if (!o) return; const prev = o.slice(); pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2 && pin) { const [a, b] = [...pts.values()], bb = stage.getBoundingClientRect(), cx = (a[0] + b[0]) / 2 - bb.left, cy = (a[1] + b[1]) / 2 - bb.top; s = Math.min(maxS(), Math.max(fit, pin.s0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / pin.d0)); tx = cx - pin.ax * s; ty = cy - pin.ay * s; apply(); return; }
     if (pts.size !== 1) return;
     if (mode === "pen" && cur) { const [x, y] = toImg(e), l = cur.p[cur.p.length - 1]; cur.p.push([x, y]); ctx.strokeStyle = cur.c; ctx.lineWidth = cur.w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(x, y); ctx.stroke(); return; }
     if (er) { eraseAt(e); return; }
-    if (drag) { const [x, y] = toImg(e); marks[drag.i] = Object.assign({}, marks[drag.i], { x: x - drag.dx, y: y - drag.dy }); drag.moved = true; redraw(); return; }
+    if (drag) { if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return; const [x, y] = toImg(e); marks[drag.i] = Object.assign({}, marks[drag.i], { x: x - drag.dx, y: y - drag.dy }); drag.moved = true; redraw(); return; }
     if (tapStart && Math.hypot(e.clientX - tapStart[0], e.clientY - tapStart[1]) > 8) tapStart = null; // wurde gezogen: kein Antippen
     tx += e.clientX - prev[0]; ty += e.clientY - prev[1]; apply(); });
   const up = async e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) pin = null;
     if (cur) { cur = null; save(); return; }
     if (er) { if (er.hit) { pushH(er.snap); save(); } er = null; tapStart = null; return; }
-    if (drag) { if (drag.moved) { pushH(drag.snap); save(); } drag = null; tapStart = null; return; }
+    if (drag) { const d = drag; drag = null; tapStart = null;
+      if (d.moved) { pushH(d.snap); save(); }
+      else if (performance.now() - d.t0 < 600) { const m = marks[d.i], t = await promptText("Text ändern", "Text", { ok: "Speichern", value: m.t }); if (t && t.trim() && t.trim() !== m.t) { pushH(marks.slice()); marks[d.i] = Object.assign({}, m, { t: t.trim() }); redraw(); save(); } } // erneutes Antippen ohne Ziehen: Text ändern
+      return; }
     if (tapStart && mode === "text" && pts.size === 0 && performance.now() - tapStart[2] < 600) { const [x, y] = toImg(e), ts = tapStart; tapStart = null; const t = await promptText("Text einfügen", "Text (z. B. Steckdose)", { ok: "Einfügen" }); if (t && t.trim()) { pushH(marks.slice()); marks.push({ k: "t", c: color, t: t.trim(), x, y, f: Math.max(8, 20 / s) }); redraw(); save(); } }
     tapStart = null; };
   stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
   stage.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, s * (e.deltaY < 0 ? 1.25 : 0.8)); }, { passive: false });
-  const modes = h("div", { class: "acts" }), colors = h("div", { class: "pl-col" });
-  const drawBar = () => { modes.replaceChildren(...[["hand", "Bewegen"], ["pen", "Zeichnen"], ["text", "Text"], ["eraser", "Radierer"]].map(([k, l]) => h("button", { class: mode === k ? "primary" : "", "aria-pressed": mode === k ? "true" : "false", onclick: () => { mode = k; drawBar(); } }, l)), undo);
-    colors.hidden = mode === "hand" || mode === "eraser"; colors.replaceChildren(...PLAN_COL.map(([c, n]) => h("button", { class: c === color ? "on" : "", "aria-label": n, "aria-pressed": c === color ? "true" : "false", style: "background:" + c, onclick: () => { color = c; drawBar(); } }))); }; drawBar();
+  // Werkzeuge: ein Menü-Knopf (☰) unten, das Menü öffnet sich senkrecht nach oben. Aktueller Modus steht im Knopf.
+  const MODES = [["hand", "Bewegen"], ["pen", "Zeichnen"], ["text", "Text"], ["eraser", "Radierer"]];
+  const modes = h("div", { class: "acts" }), colors = h("div", { class: "pl-col" }), menuBtn = h("button", { class: "pl-menu", "aria-haspopup": "true", "aria-expanded": "false", onclick: () => pop ? closeMenu() : openMenu() });
+  const colBtns = PLAN_COL.map(([c, n]) => h("button", { "aria-label": n, style: "background:" + c, onclick: () => { color = c; refresh(); } })); colors.append(...colBtns);
+  let pop = null, back = null;
+  const refresh = () => { menuBtn.textContent = "☰  " + MODES.find(x => x[0] === mode)[1]; colors.hidden = mode === "hand" || mode === "eraser"; colBtns.forEach((b, i) => { const on = PLAN_COL[i][0] === color; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on ? "true" : "false"); }); }; // ändert nur, baut nichts neu (schnell)
+  const closeMenu = () => { if (pop) { pop.remove(); back.remove(); pop = back = null; menuBtn.setAttribute("aria-expanded", "false"); } };
+  const openMenu = () => { back = h("div", { class: "pl-back", onclick: closeMenu });
+    pop = h("div", { class: "pl-pop", role: "group", "aria-label": "Werkzeuge" }, ...MODES.map(([k, l]) => h("button", { class: mode === k ? "primary" : "", "aria-pressed": mode === k ? "true" : "false", onclick: () => { mode = k; closeMenu(); refresh(); } }, l)), h("button", { "aria-label": "Rückgängig", onclick: () => { closeMenu(); doUndo(); } }, "↶ Zurück"));
+    ov.append(back); modes.append(pop); menuBtn.setAttribute("aria-expanded", "true"); };
+  modes.append(menuBtn); refresh();
   let ov; const close = async () => { await flush(); document.body.style.overflow = ""; ov.remove(); render(); };
   ov = h("div", { class: "fs plan", role: "dialog", "aria-modal": "true", "aria-label": "Plan " + pl.name },
     h("div", { class: "pl-top" }, h("button", { onclick: close }, "‹ Fertig"), h("div", { class: "pl-t" }, pl.name), h("button", { "aria-label": "Weitere Aktionen", onclick: () => planMenu(p, pl, r => { if (r === "deleted") { ov.remove(); document.body.style.overflow = ""; render(); } else if (r === true) { marks.length = 0; hist.length = 0; redraw(); } else ov.querySelector(".pl-t").textContent = pl.name; }) }, "⋯")),
@@ -1493,6 +1504,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.13.2": ["Pläne: Werkzeuge jetzt in einem ☰-Menü (öffnet nach oben, mit Zurück)", "Pläne: Text durch erneutes Antippen ändern", "Pläne: schnelleres Umschalten zwischen den Werkzeugen"],
   "0.13.1": ["Pläne: Text lässt sich jetzt verschieben (antippen und ziehen)", "Pläne: neuer Radierer, löscht ganze Striche und Texte, die man berührt", "„Zurück“ macht jetzt auch Verschieben und Radieren rückgängig"],
   "0.13.0": ["Neuer Reiter „Pläne“ in der Baustelle: Bilder und PDF ablegen", "Pläne ansehen, zoomen und einzeichnen, Original bleibt unverändert", "Plan teilen, auch mit Einzeichnungen", "Einstellungen: „Ich und Firma“ heißt jetzt „Profil“"],
   "0.12.1": ["Test-Update: nur zum Ausprobieren der Karte „Neuigkeiten“, sonst nichts geändert"],

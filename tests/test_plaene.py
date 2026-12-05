@@ -9,6 +9,10 @@ def png(w=1200, h=800):
     ch = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
     return b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw)) + ch(b"IEND", b"")
 PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF"
+def mode(pg, n):
+    pg.locator(".pl-menu").click(); pg.wait_for_timeout(120); pg.locator(".pl-pop").get_by_role("button", name=n, exact=True).click(); pg.wait_for_timeout(120)
+def undo(pg):
+    pg.locator(".pl-menu").click(); pg.wait_for_timeout(120); pg.locator(".pl-pop").get_by_role("button", name="Rückgängig").click(); pg.wait_for_timeout(200)
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=False); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(DEV); pg.wait_for_selector("text=Baustellen"); pg.wait_for_timeout(1200)
@@ -36,7 +40,7 @@ with sync_playwright() as p:
     pg.locator(".list-item", has_text="EG Grundriss").click(); pg.wait_for_selector(".fs.plan"); pg.wait_for_timeout(400)
     st = pg.evaluate("(() => { const b = document.querySelector('.pl-c').getBoundingClientRect(), s = document.querySelector('.pl-stage').getBoundingClientRect(); return [b.width, b.height, s.width, s.height, b.left >= s.left - 1, b.right <= s.right + 1]; })()")
     check("Plan passt anfangs ins Bild", st[4] and st[5] and abs(st[0] / st[1] - 1.5) < .01, st)
-    check("Werkzeuge: 4 Modi (mit Radierer) + Zurück, Farben erst im Zeichenmodus", pg.locator(".fs.plan .acts button").count() == 5 and pg.locator(".pl-col").is_hidden())
+    check("Werkzeuge: nur ein Menü-Knopf, Menü zu, Farben erst im Zeichenmodus", pg.locator(".fs.plan .acts button").count() == 1 and pg.locator(".pl-pop").count() == 0 and pg.locator(".pl-col").is_hidden())
     # Zoomen (Mausrad) und Verschieben
     stg = pg.locator(".pl-stage").bounding_box(); cx, cy = stg["x"] + 200, stg["y"] + 200
     w0 = pg.locator(".pl-c").bounding_box()["width"]; pg.mouse.move(cx, cy)
@@ -48,7 +52,7 @@ with sync_playwright() as p:
     for _ in range(8): pg.mouse.wheel(0, 900); pg.wait_for_timeout(80)
     check("Rauszoomen nicht kleiner als Ausgangsgröße", abs(pg.locator(".pl-c").bounding_box()["width"] - w0) < 2)
     # Zeichnen
-    pg.get_by_role("button", name="Zeichnen").click(); pg.wait_for_timeout(150); check("Zeichenmodus zeigt 4 Farben", pg.locator(".pl-col button").count() == 4 and pg.locator(".pl-col").is_visible())
+    mode(pg, "Zeichnen"); pg.wait_for_timeout(150); check("Zeichenmodus zeigt 4 Farben", pg.locator(".pl-col button").count() == 4 and pg.locator(".pl-col").is_visible())
     x0, y0 = stg["x"] + 100, stg["y"] + stg["height"] / 2 - 40
     pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x0 + 80, y0 + 30, steps=8); pg.mouse.up(); pg.wait_for_timeout(300)
     n = pg.evaluate("S.projects[0].plaene[0].marks.length"); check("Strich gespeichert", n == 1, n); pts = pg.evaluate("S.projects[0].plaene[0].marks[0].p.length"); check("Strich hat mehrere Punkte", pts > 5, pts)
@@ -56,45 +60,55 @@ with sync_playwright() as p:
     pg.locator(".pl-col button[aria-label=Blau]").click(); pg.mouse.move(x0, y0 + 60); pg.mouse.down(); pg.mouse.move(x0 + 50, y0 + 90, steps=5); pg.mouse.up(); pg.wait_for_timeout(200)
     check("Zweiter Strich in Blau", pg.evaluate("S.projects[0].plaene[0].marks[1].c") == "#1e88e5")
     # Text
-    pg.get_by_role("button", name="Text").click(); pg.mouse.click(stg["x"] + 250, stg["y"] + stg["height"] / 2 + 60); pg.wait_for_selector("#pt-in", timeout=3000)
+    mode(pg, "Text"); pg.mouse.click(stg["x"] + 250, stg["y"] + stg["height"] / 2 + 60); pg.wait_for_selector("#pt-in", timeout=3000)
     vis = pg.evaluate("(() => { const m = document.querySelector('.modal'); return getComputedStyle(m).zIndex; })()"); check("Text-Fenster liegt über dem Planfenster", int(vis) > 50, vis)
     pg.fill("#pt-in", "Steckdose"); pg.locator(".modal:not(.closing)").get_by_role("button", name="Einfügen").click(); pg.wait_for_timeout(300)
     check("Text als Einzeichnung gespeichert", pg.evaluate("S.projects[0].plaene[0].marks.at(-1).t") == "Steckdose")
-    pg.get_by_role("button", name="Rückgängig").click(); pg.wait_for_timeout(200)
+    undo(pg)
     check("Rückgängig nimmt die letzte Einzeichnung weg", pg.evaluate("S.projects[0].plaene[0].marks.length") == 2)
     # Text verschieben, Radierer, Zurück
     S2P = "(m => { const c = document.querySelector('.fs.plan canvas').getBoundingClientRect(); const k = c.width / S.projects[0].plaene[0].w; return [c.left + m[0] * k, c.top + m[1] * k]; })"
-    pg.get_by_role("button", name="Text").click(); pg.mouse.click(stg["x"] + 250, stg["y"] + stg["height"] / 2 + 60); pg.wait_for_selector("#pt-in", timeout=3000)
+    mode(pg, "Text"); pg.mouse.click(stg["x"] + 250, stg["y"] + stg["height"] / 2 + 60); pg.wait_for_selector("#pt-in", timeout=3000)
     pg.fill("#pt-in", "Dose"); pg.locator(".modal:not(.closing)").get_by_role("button", name="Einfügen").click(); pg.wait_for_timeout(300)
     m3 = pg.evaluate("(() => { const m = S.projects[0].plaene[0].marks.at(-1); return [m.x, m.y, S.projects[0].plaene[0].marks.length]; })()"); check("Zweiter Text liegt als 3. Einzeichnung vor", m3[2] == 3, m3)
     sx, sy = pg.evaluate(S2P + "([" + str(m3[0] + 20) + "," + str(m3[1] - 8) + "])")
-    lb = pg.locator(".pl-c").bounding_box(); pg.get_by_role("button", name="Bewegen").click(); pg.mouse.move(sx, sy); pg.mouse.down(); pg.mouse.move(sx + 70, sy - 50, steps=8); pg.mouse.up(); pg.wait_for_timeout(300)
+    lb = pg.locator(".pl-c").bounding_box(); mode(pg, "Bewegen"); pg.mouse.move(sx, sy); pg.mouse.down(); pg.mouse.move(sx + 70, sy - 50, steps=8); pg.mouse.up(); pg.wait_for_timeout(300)
     m4 = pg.evaluate("(() => { const m = S.projects[0].plaene[0].marks.at(-1); return [m.x, m.y, m.t, S.projects[0].plaene[0].marks.length]; })()")
     check("Text lässt sich im Bewegen-Modus verschieben", m4[2] == "Dose" and m4[3] == 3 and m4[0] > m3[0] + 20 and m4[1] < m3[1] - 15, (m3, m4))
     l2 = pg.locator(".pl-c").bounding_box(); check("Plan selbst hat sich dabei nicht bewegt", abs(l2["x"] - lb["x"]) < 1 and abs(l2["y"] - lb["y"]) < 1)
-    pg.get_by_role("button", name="Text").click(); sx, sy = pg.evaluate(S2P + "([" + str(m4[0] + 20) + "," + str(m4[1] - 8) + "])")
+    mode(pg, "Text"); sx, sy = pg.evaluate(S2P + "([" + str(m4[0] + 20) + "," + str(m4[1] - 8) + "])")
     pg.mouse.move(sx, sy); pg.mouse.down(); pg.mouse.move(sx - 30, sy + 20, steps=5); pg.mouse.up(); pg.wait_for_timeout(300)
     m5 = pg.evaluate("[S.projects[0].plaene[0].marks.at(-1).x, S.projects[0].plaene[0].marks.length]"); check("Auch im Text-Modus verschiebbar, kein neuer Text", m5[1] == 3 and m5[0] < m4[0] - 10, m5)
-    pg.mouse.click(sx + 5, sy + 5); pg.wait_for_timeout(500); check("Antippen eines vorhandenen Texts öffnet kein neues Eingabefenster", pg.locator("#pt-in").count() == 0)
-    pg.get_by_role("button", name="Rückgängig").click(); pg.wait_for_timeout(200); m6 = pg.evaluate("S.projects[0].plaene[0].marks.at(-1).x")
+    pg.mouse.click(sx + 5, sy + 5); pg.wait_for_selector("#pt-in", timeout=3000); check("Antippen eines vorhandenen Texts öffnet 'Text ändern' mit dem alten Wort", pg.input_value("#pt-in") == "Dose" and pg.locator(".modal h2").inner_text().lower() == "text ändern")
+    pg.locator(".modal:not(.closing)").get_by_role("button", name="Abbrechen").click(); pg.wait_for_timeout(300); check("Abbrechen ändert nichts", pg.evaluate("S.projects[0].plaene[0].marks.at(-1).t") == "Dose" and pg.evaluate("S.projects[0].plaene[0].marks.length") == 3)
+    pg.mouse.click(sx + 5, sy + 5); pg.wait_for_selector("#pt-in", timeout=3000); pg.fill("#pt-in", "Dose 2"); pg.locator(".modal:not(.closing)").get_by_role("button", name="Speichern").click(); pg.wait_for_timeout(300)
+    check("Text geändert", pg.evaluate("S.projects[0].plaene[0].marks.at(-1).t") == "Dose 2" and pg.evaluate("S.projects[0].plaene[0].marks.length") == 3)
+    undo(pg); check("Zurück macht die Textänderung rückgängig", pg.evaluate("S.projects[0].plaene[0].marks.at(-1).t") == "Dose")
+    undo(pg); m6 = pg.evaluate("S.projects[0].plaene[0].marks.at(-1).x")
     check("Zurück macht das Verschieben rückgängig (zweites Verschieben)", abs(m6 - m4[0]) < 1, (m6, m4))
-    pg.get_by_role("button", name="Rückgängig").click(); pg.wait_for_timeout(200); m7 = pg.evaluate("S.projects[0].plaene[0].marks.at(-1).x")
+    undo(pg); m7 = pg.evaluate("S.projects[0].plaene[0].marks.at(-1).x")
     check("Nochmal Zurück: erstes Verschieben weg", abs(m7 - m3[0]) < 1, (m7, m3))
-    pg.get_by_role("button", name="Radierer").click(); pg.wait_for_timeout(150)
-    check("Radierer: keine Farbauswahl", pg.locator(".pl-col").is_hidden() and pg.get_by_role("button", name="Radierer").get_attribute("aria-pressed") == "true")
+    mode(pg, "Radierer"); pg.wait_for_timeout(150)
+    check("Radierer: keine Farbauswahl", pg.locator(".pl-col").is_hidden() and "Radierer" in pg.locator(".pl-menu").inner_text())
     # Radierer über den ersten Strich ziehen (Punkte des Strichs in Bildschirmkoordinaten)
     pts0 = pg.evaluate("S.projects[0].plaene[0].marks[0].p"); a0 = pg.evaluate(S2P + "(" + str(pts0[2]) + ")"); a1 = pg.evaluate(S2P + "(" + str(pts0[-3]) + ")")
     pg.mouse.move(a0[0], a0[1] - 6); pg.mouse.down(); pg.mouse.move(a1[0], a1[1] - 6, steps=10); pg.mouse.up(); pg.wait_for_timeout(300)
     mk = pg.evaluate("S.projects[0].plaene[0].marks.map(m => m.k + (m.t || ''))"); check("Radierer löscht den berührten Strich ganz, Rest bleibt", mk == ["s", "tSteckdose"] or mk == ["s", "tDose"] or len(mk) == 2, mk)
-    pg.get_by_role("button", name="Rückgängig").click(); pg.wait_for_timeout(200); check("Zurück holt den radierten Strich wieder", pg.evaluate("S.projects[0].plaene[0].marks.length") == 3)
+    undo(pg); check("Zurück holt den radierten Strich wieder", pg.evaluate("S.projects[0].plaene[0].marks.length") == 3)
     # Text wegradieren
     tpos = pg.evaluate("(() => { const m = S.projects[0].plaene[0].marks.at(-1); return [m.x + 15, m.y - 6]; })()"); tp = pg.evaluate(S2P + "(" + str(tpos) + ")")
     pg.mouse.move(tp[0] - 10, tp[1]); pg.mouse.down(); pg.mouse.move(tp[0] + 10, tp[1], steps=4); pg.mouse.up(); pg.wait_for_timeout(300)
     check("Radierer löscht auch Text", pg.evaluate("S.projects[0].plaene[0].marks.filter(m => m.t === 'Dose').length") == 0)
-    pg.get_by_role("button", name="Rückgängig").click(); pg.wait_for_timeout(200); pg.get_by_role("button", name="Rückgängig").click(); pg.wait_for_timeout(200)
+    undo(pg); undo(pg)
     check("Zurück bringt Text zurück; weiteres Zurück entfernt ihn (Einfügen)", pg.evaluate("S.projects[0].plaene[0].marks.length") == 2)
-    pg.get_by_role("button", name="Bewegen").click(); pg.wait_for_timeout(100)
-        # Original unverändert
+    mode(pg, "Bewegen"); pg.wait_for_timeout(100)
+    pg.locator(".pl-menu").click(); pg.wait_for_timeout(150)
+    items = pg.locator(".pl-pop button").all_inner_texts(); bb = pg.locator(".pl-pop").bounding_box(); mb = pg.locator(".pl-menu").bounding_box()
+    check("Menü: 5 Einträge senkrecht, über dem Knopf", items == ["Bewegen", "Zeichnen", "Text", "Radierer", "↶ Zurück"] and bb["y"] + bb["height"] <= mb["y"] + 6 and min(x["height"] for x in pg.locator(".pl-pop button").all() and [b.bounding_box() for b in pg.locator(".pl-pop button").all()]) >= 44, (items, bb, mb))
+    pg.mouse.click(300, 150); pg.wait_for_timeout(200); check("Tippen daneben schließt das Menü", pg.locator(".pl-pop").count() == 0)
+    for _ in range(4): mode(pg, "Zeichnen"); mode(pg, "Bewegen")
+    check("Schnelles Hin- und Herwechseln: letzter Modus gilt", "Bewegen" in pg.locator(".pl-menu").inner_text() and pg.locator(".pl-pop").count() == 0)
+    # Original unverändert
     orig = pg.evaluate("(async () => { const r = await DB.get('photos', S.projects[0].plaene[0].id); const b = await createImageBitmap(r.blob); const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d'); x.drawImage(b, 0, 0); const d = x.getImageData(0,0,c.width,c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 250 || d[i+1] < 250) k++; return k; })()")
     check("Original-Bild bleibt unverändert (keine Farbe eingebrannt)", orig == 0, orig)
     # Menü im Viewer: Teilen mit Einzeichnungen

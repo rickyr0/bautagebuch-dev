@@ -228,7 +228,8 @@ details.sec[hidden]{display:none}
 .newsl{margin:4px 0 0;padding-left:18px;font-size:14px;color:var(--muted)}
 .chips[role=tablist]>:last-child:nth-child(odd){grid-column:1/-1}
 .fs ~ .modal{z-index:60}
-.fs.plan .acts{gap:6px;padding:10px 8px}.fs.plan .acts>*{min-width:0;padding-left:2px;padding-right:2px;font-size:14px;white-space:nowrap}
+.fs.plan button{touch-action:manipulation}.fs.plan .acts{position:relative;padding:10px}.fs.plan .pl-menu{min-height:52px;font-size:17px;text-align:left;padding-left:18px}
+.fs.plan .pl-back{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.25)}.fs.plan .pl-pop{position:absolute;left:10px;bottom:calc(100% - 4px);z-index:6;width:min(240px,calc(100% - 20px));display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--card,#fff);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.45)}.fs.plan .pl-pop button{width:100%;min-height:52px;text-align:left;padding-left:16px;font-size:17px}
 .fs.plan{background:#202124}
 .fs.plan .pl-top{display:flex;align-items:center;gap:8px;padding:8px 10px}.fs.plan .pl-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;text-align:center;color:#fff}
 .fs.plan .pl-stage{flex:1;min-height:0;overflow:hidden;position:relative;touch-action:none;background:#2b2c2f}

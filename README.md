@@ -88,3 +88,8 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Neuer Modus „Radierer“: ziehen über Striche oder Texte löscht sie ganz (nicht nur ein Stück).
 - „Zurück“ macht jetzt Zeichnen, Text einfügen, Verschieben und Radieren schrittweise rückgängig (bis 50 Schritte, solange der Plan offen ist).
 - Die Knöpfe unten sind etwas schmaler, damit fünf auf ein Handy passen.
+
+## Pläne: Werkzeug-Menü und Text ändern (0.13.2)
+- Unten im Plan sitzt ein ☰-Knopf mit dem aktuellen Modus. Antippen öffnet ein senkrechtes Menü nach oben: Bewegen, Zeichnen, Text, Radierer, Zurück. Tippen neben das Menü schließt es.
+- Vorhandenen Text antippen (ohne Ziehen) öffnet „Text ändern“. Ziehen verschiebt ihn weiter.
+- Umschalten baut nichts mehr neu auf und die Knöpfe haben `touch-action: manipulation` (kein Warten auf Doppeltipp-Zoom).
