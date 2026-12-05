@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.12.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.12.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -1383,6 +1383,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.12.1": ["Test-Update: nur zum Ausprobieren der Karte „Neuigkeiten“, sonst nichts geändert"],
   "0.12.0": ["Bericht hat 4 Reiter: Tag, Arbeit, Notizen, Abschluss", "Einstellungen in 4 Bereiche aufgeteilt", "Bericht löschen steht hinter dem ⋯-Knopf", "Neue Karte „Neuigkeiten“ auf der Startseite"] };
 async function doUpdate(btn, info) { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";
   try { await applyUpdate(S.update); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; info.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; info.classList.add("bad"); } }
