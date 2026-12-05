@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.16.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.16.3", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#922113", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -1525,6 +1525,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.16.3": ["Die Karte „Neuigkeiten“ erscheint auch beim ersten Start nach einem Update von 1.9.1 (Geräte mit Daten, aber ohne gemerkte Version)"],
   "0.16.2": ["Neue Hauptfarbe: dunkles Rot (#922113) statt Orange, in der App, im PDF und im Druck"],
   "0.16.1": ["Wetter: Temperatur lässt sich jetzt auch negativ eintragen (± Knopf neben dem Feld)", "Excel und Tabelle (CSV): neue Spalte „Wetterdaten-Quelle“ mit dem DWD-Vermerk"],
   "0.16.0": ["Wetter: Nach dem Online-Abruf steht jetzt dauerhaft der DWD-Quellenvermerk unter den Wetterwerten, im PDF und im Druck. Wer einen Wert von Hand ändert, bei dem verschwindet der Vermerk"],
@@ -1668,7 +1669,8 @@ function markDev() { // nur in der Dev-Version: Band oben, Titel, Farbe
 (async function start() {
   markDev();
   try {
-    await DB.open(); await loadAll(); applyTheme(); if (S.settings.seenVersion !== VERSION && (!S.settings.seenVersion || !CHANGES[VERSION])) { S.settings.seenVersion = VERSION; saveSettings(); } if (S.settings.pin) S.locked = true;
+    await DB.open(); await loadAll(); applyTheme(); { const sv0 = S.settings.seenVersion; /* Neuigkeiten einmal erzwingen: hat das Gerät schon Daten, aber noch keine „gesehene Version“ gespeichert (Update von 1.9.1), gilt es als „0.0.0“, dann zeigt die Karte „Neu in Version“. Frisch installiert: nichts anzeigen. */
+      if (sv0 !== VERSION && (!sv0 || !CHANGES[VERSION])) { S.settings.seenVersion = (!sv0 && (S.projects.length || S.reports.length)) ? "0.0.0" : VERSION; saveSettings(); } } if (S.settings.pin) S.locked = true;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
     await render(false); seedPin().then(() => setTimeout(checkUpdate, 1000));
   } catch (e) { $app.replaceChildren(h("div", { class: "notice alert" }, "Der Speicher des Browsers ist nicht verfügbar (" + (e && e.message) + "). Im privaten Modus kann die App keine Daten sichern. Öffne sie in einem normalen Browserfenster.")); return; }

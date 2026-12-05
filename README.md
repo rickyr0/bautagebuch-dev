@@ -143,6 +143,9 @@ Die vollständige, gepflegte To-Do-Liste steht im Claude-Projekt „Bautagebuch�
 - Excel (Blatt „Berichte“) und die Tabelle (CSV) haben eine neue letzte Spalte „Wetterdaten-Quelle“. Sie enthält „Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung (zusammengefasst und gerundet)“ nur für Berichte, deren Wetterwerte vom Online-Abruf stammen und nicht von Hand geändert wurden.
 - Test: `tests/test_dwd.py` (erweitert), `tests/test_fitts.py` fängt zu kleine Knöpfe.
 
+## Neuigkeiten einmal erzwingen (0.16.3)
+Hat ein Gerät schon Daten, aber noch keine „gesehene Version“ gespeichert (Update von 1.9.1), zeigt die Karte „Neuigkeiten“ beim ersten Start die Liste „Neu in Version“. Frisch installierte Geräte ohne Daten sehen keine Karte. Test: `tests/test_neuigkeiten.py`.
+
 ## Neue Hauptfarbe (0.16.2)
 - Dunkles Rot `#922113` statt Orange: Knöpfe, Rahmen, Auswahl, PDF-Kopflinie, Druckansicht, Theme-Farbe der Live-Konfiguration. Im dunklen Modus ein hellerer Ton derselben Farbe (`#ef7b6e`), weil das dunkle Rot auf dunklem Grund zu schwach wäre (Kontrast 2,0 : 1 statt 6,4 : 1). Weiß auf dem Rot hat 8,6 : 1.
 - Unverändert: Warnrot, Hinweis-Gelb/Bernstein (`#e08a00`, für „Hinweis“-Symbole) und das Dev-Blau. Die Symbole der App (Icons als Bilddateien) wurden nicht angefasst.
