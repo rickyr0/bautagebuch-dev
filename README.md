@@ -123,3 +123,7 @@ Die vollständige, gepflegte To-Do-Liste steht im Claude-Projekt „Bautagebuch�
 ## Fortschrittsbalken im Sicherungs-Passwort (0.15.1)
 - Beim Eintippen des Sicherungs-Passworts zeigt ein Balken „x von 14 Zeichen“ und wird bei 14 grün („das reicht“). Weiter geht es weiterhin nur mit mindestens 14 Zeichen. Eingebaut in `promptText` (Option `meter`).
 - Nutzungshinweis berichtigt: Eine Sicherung braucht nur das Passwort, der Wiederherstellungscode betrifft nur die App-Sperre. (Die Bemerkung zur Abweichung in 0.14.1 ist damit erledigt.)
+
+## Technische Hinweise weg, Wetter-Rundung (0.15.2)
+- Die Seite „Technische Hinweise“ (alter Datenschutz-Text) ist entfernt. Die Datenschutzerklärung unter „Datenschutz und Rechtliches“ deckt alles ab. Der Test prüft, dass es weder den Knopf noch die Funktion noch den alten Satz „Ohne deine Zustimmung …“ gibt.
+- Wetter: Der Standort geht jetzt auf eine Nachkommastelle gerundet an Bright Sky (etwa 10 km statt 1 km). Texte in den Einstellungen und in der Rückfrage sagen „etwa 10 km“. Der Test prüft die abgesendete Adresse.

@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.15.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.15.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -309,14 +309,14 @@ function go(view, pid, rid, mode) {
     if (n) { ask(n + (n === 1 ? " leere Zeile wurde hinzugefügt, aber nichts eingetragen." : " leere Zeilen wurden hinzugefügt, aber nichts eingetragen.") + " Beim Verlassen werden sie gelöscht.", "Löschen und verlassen", false).then(async ok => { if (ok) { cleanEmpty(r0); await flush(); go(view, pid, rid, mode); } }); return; } }
   if (view !== "report") nav.from = null; go2(view, pid, rid, mode);
 }
-const NAVDEPTH = { home: 0, project: 1, maengel: 1, settings: 1, privacy: 2, report: 2 };
+const NAVDEPTH = { home: 0, project: 1, maengel: 1, settings: 1, report: 2 };
 const retKey = {}; let shrinkKey = null, shrinkSnap = null; // retKey: welche Karte hat die Seite geöffnet. Beim Zurück-Pfeil schrumpft die Seite wieder in genau diese Karte.
 let enterDir = 0, growRect = null; // +1 = tiefer hinein (von rechts), -1 = zurück (von links), 0 = ohne Bewegung
 function setSub(sub) { // Unterseite der Einstellungen: hinein wächst aus dem Menüpunkt, zurück schrumpft in ihn
   const was = nav.sub; enterDir = G ? 0 : (sub ? 1 : -1); growRect = null; shrinkKey = null;
   if (sub) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li) growRect = li.getBoundingClientRect(); } else if (!G && was) shrinkKey = "s" + was;
   nav.sub = sub; render(false); window.scrollTo(0, 0); runShrink(); }
-function go2(view, pid, rid, mode) { if (view !== "privacy" && !(view === "settings" && nav.view === "privacy")) nav.sub = null; if (view !== "report" || rid !== S.openFor) S.openFor = null; enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); growRect = null; if (enterDir > 0) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li && !li.closest(".modal")) { growRect = li.getBoundingClientRect(); if (li.dataset.key) retKey[view] = li.dataset.key; } } shrinkKey = enterDir < 0 && !G ? retKey[nav.view] || null : null; nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); runShrink(); }
+function go2(view, pid, rid, mode) { nav.sub = null; if (view !== "report" || rid !== S.openFor) S.openFor = null; enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); growRect = null; if (enterDir > 0) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li && !li.closest(".modal")) { growRect = li.getBoundingClientRect(); if (li.dataset.key) retKey[view] = li.dataset.key; } } shrinkKey = enterDir < 0 && !G ? retKey[nav.view] || null : null; nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); runShrink(); }
 let renderToken = 0;
 async function render(keepScroll = true) {
   const t = ++renderToken, y = window.scrollY;
@@ -327,7 +327,6 @@ async function render(keepScroll = true) {
     else if (nav.view === "report") el = await viewReport();
     else if (nav.view === "settings") el = viewSettings();
     else if (nav.view === "maengel") el = viewMaengelAll();
-    else if (nav.view === "privacy") el = viewPrivacy();
     else el = viewHome();
   } catch (e) { console.error(e); el = h("div", { class: "notice alert" }, "Anzeigefehler: " + e.message, h("br"), h("button", { onclick: () => go("home") }, "Zur Startseite")); }
   if (t !== renderToken) return;
@@ -925,10 +924,10 @@ async function planViewer(p, pl) {
 function wmo(c) { if (c === 0) return "Sonnig"; if (c <= 2) return "Heiter"; if (c === 3) return "Bewölkt"; if (c === 45 || c === 48) return "Nebel"; if (c >= 95) return "Gewitter"; if (c >= 80 && c <= 82) return "Schauer"; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "Schnee"; return "Regen"; }
 async function fetchWeather(r, btn) { // Daten des Deutschen Wetterdienstes (DWD), geliefert über die freie Schnittstelle api.brightsky.dev. Nur für Orte in Deutschland.
   if (!navigator.onLine) return toast("Kein Netz. Wetter bitte von Hand eintragen.", "warn");
-  if (!(await ask("Dein ungefährer Standort (auf etwa 1 km gerundet) und das Datum gehen jetzt an api.brightsky.dev, einen Dienst eines Dritten. Der Dienst sieht auch deine IP-Adresse. Das funktioniert nur in Deutschland. Fortfahren?", "Abrufen", false))) return;
+  if (!(await ask("Dein ungefährer Standort (auf etwa 10 km gerundet) und das Datum gehen jetzt an api.brightsky.dev, einen Dienst eines Dritten. Der Dienst sieht auch deine IP-Adresse. Das funktioniert nur in Deutschland. Fortfahren?", "Abrufen", false))) return;
   const bz = busyOn(btn, "Standort wird bestimmt …");
   navigator.geolocation.getCurrentPosition(async pos => {
-    try { bz.set("Wetter wird geladen …"); const lat = pos.coords.latitude.toFixed(2), lon = pos.coords.longitude.toFixed(2), d2 = new Date(r.date + "T12:00:00"); d2.setDate(d2.getDate() + 1); const next = d2.getFullYear() + "-" + pad2(d2.getMonth() + 1) + "-" + pad2(d2.getDate());
+    try { bz.set("Wetter wird geladen …"); const lat = pos.coords.latitude.toFixed(1), lon = pos.coords.longitude.toFixed(1), d2 = new Date(r.date + "T12:00:00"); d2.setDate(d2.getDate() + 1); const next = d2.getFullYear() + "-" + pad2(d2.getMonth() + 1) + "-" + pad2(d2.getDate());
       const res = await fetch("https://api.brightsky.dev/weather?lat=" + lat + "&lon=" + lon + "&date=" + r.date + "&last_date=" + next + "&tz=Europe/Berlin", { referrerPolicy: "no-referrer", credentials: "omit" });
       if (!res.ok) throw new Error("Server meldet " + res.status);
       const all = ((await res.json()).weather || []).filter(x => x.timestamp && x.timestamp.slice(0, 10) === r.date); if (!all.length) throw new Error("Keine DWD-Daten für diesen Tag und Ort");
@@ -1429,7 +1428,6 @@ function swPreview() { // die Seite, auf die "zurück" führt (nur anzeigen, nic
   try { const v = nav.view; if (S.locked) return null;
     if (v === "settings" && nav.sub) { const t = nav.sub; nav.sub = null; try { return viewSettings(); } finally { nav.sub = t; } }
     if (v === "project" || v === "maengel" || v === "settings") return viewHome();
-    if (v === "privacy") return viewSettings();
     if (v === "report") return nav.from === "maengel" ? viewMaengelAll() : nav.from === "home" ? viewHome() : (proj(nav.pid) ? viewProject() : null);
   } catch (e) { } return null;
 }
@@ -1510,6 +1508,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.15.2": ["Wetter: Standort wird jetzt auf etwa 10 km gerundet (eine Nachkommastelle) statt auf 1 km", "Die Seite „Technische Hinweise“ ist weg, die Datenschutzerklärung deckt alles ab"],
   "0.15.1": ["Sicherungs-Passwort: Fortschrittsbalken zeigt, wann 14 Zeichen erreicht sind", "Nutzungshinweis: Satz zum Wiederherstellungscode berichtigt (die Sicherung braucht nur das Passwort)"],
   "0.15.0": ["Sicherung: Passwort braucht jetzt mindestens 14 Zeichen, mit Hinweis, dass die Namen in der ZIP ohne Passwort lesbar sind", "„Alle Daten löschen“ zeigt in der letzten Rückfrage, wann die letzte Sicherung war"],
   "0.14.1": ["Pläne: „Zurück“ sitzt wieder direkt rechts neben dem ☰-Menü", "Datenschutz und Rechtliches: Datenschutzerklärung, Anbieterangaben, Nutzungs- und Haftungshinweis, Lizenzen (Platzhalter für Name, E-Mail und Datum noch offen)"],
@@ -1609,7 +1608,7 @@ function viewSettings() {
   const opt = (key, label, info, why) => { const cb = h("input", { type: "checkbox", id: "o-" + key, checked: s[key] ? true : null }); cb.addEventListener("change", async () => { if (cb.checked) { await inform(label, why); } s[key] = cb.checked; saveSettings(); await flush(); });
     return h("div", { style: "margin:10px 0" }, h("label", { for: "o-" + key, style: "display:flex;gap:10px;align-items:flex-start;text-transform:none;font-size:15px;color:var(--ink);letter-spacing:0" }, cb, h("span", {}, h("b", {}, label), h("br"), h("span", { class: "muted", style: "font-weight:400" }, info)))); };
   grp.sicher.append(card("Freiwillige Online-Funktionen", h("p", { class: "muted" }, "Standardmäßig aus. Ohne diese Haken verlässt nichts dein Gerät."),
-    opt("wetter", "Wetter online abrufen", "Schickt bei jedem Abruf deinen auf etwa 1 km gerundeten Standort an api.brightsky.dev, einen Dienst eines Dritten (DWD-Daten).", ["Beim Abruf gehen gerundete Koordinaten und das Datum an api.brightsky.dev. Das ist ein Dienst eines Dritten (Bright Sky), nicht dieser App und nicht des Deutschen Wetterdienstes.", "Der Dienst sieht dabei technisch auch deine IP-Adresse. Was er damit macht, bestimmt er selbst, darauf hat diese App keinen Einfluss. Es gibt kein Konto und keinen Schlüssel. Du wirst vor jedem Abruf noch einmal gefragt."]),
+    opt("wetter", "Wetter online abrufen", "Schickt bei jedem Abruf deinen auf etwa 10 km gerundeten Standort an api.brightsky.dev, einen Dienst eines Dritten (DWD-Daten).", ["Beim Abruf gehen gerundete Koordinaten und das Datum an api.brightsky.dev. Das ist ein Dienst eines Dritten (Bright Sky), nicht dieser App und nicht des Deutschen Wetterdienstes.", "Der Dienst sieht dabei technisch auch deine IP-Adresse. Was er damit macht, bestimmt er selbst, darauf hat diese App keinen Einfluss. Es gibt kein Konto und keinen Schlüssel. Du wirst vor jedem Abruf noch einmal gefragt."]),
     opt("diktat", "Diktieren", SR ? "Sprache wird zu Text. Das macht dein Browser, nicht diese App." : "Dein Browser unterstützt das Diktieren nicht.", ["Das Diktieren übernimmt dein Browser oder Betriebssystem. Je nach Hersteller wird die Aufnahme dafür an dessen Server geschickt (zum Beispiel Apple oder Google). Diese App selbst speichert oder sendet keine Sprache. Diktiere keine Namen oder sensiblen Angaben, wenn du das nicht möchtest."])));
   const lockSel = h("select", { "aria-label": "Sperren nach", onchange: e => { s.lockMin = Number(e.target.value); saveSettings(); } }, ...[1, 2, 5, 10, 15, 30].map(n => h("option", { value: String(n), selected: (s.lockMin || 1) === n ? "selected" : null }, n === 1 ? "1 Minute" : n + " Minuten")));
   const bioBox = h("div"); if (s.pin) bioAvail().then(ok => { if (!ok) return; bioBox.append(s.faceId ? h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("span", {}, "Face ID ist an"), h("button", { class: "small", onclick: async () => { S.settings.faceId = null; saveSettings(); await flush(); render(); } }, "Ausschalten")) : h("button", { onclick: bioEnable }, "Mit Face ID entsperren einrichten")); });
@@ -1624,7 +1623,7 @@ function viewSettings() {
       if (!(await ask("Wirklich ALLE Daten auf diesem Gerät löschen?", "Weiter"))) return; const dd2 = daysSince(s.lastBackup), info = dd2 == null ? "Noch nie gesichert!" : dd2 === 0 ? "Letzte Sicherung: heute." : "Letzte Sicherung: vor " + dd2 + (dd2 === 1 ? " Tag." : " Tagen."); if (!(await ask("Letzte Rückfrage: Alles löschen? Hast du eine Sicherung? " + info, "Alles löschen"))) return;
       await wipeAll(); toast("Alle Daten gelöscht"); go("home"); } }, "Alle Daten löschen")));
   const rcard = k => rechtCard(card, k);
-  grp.recht.append(card("Technische Hinweise", h("p", { class: "muted" }, "Wo liegen deine Daten, was verlässt das Gerät, was ist verschlüsselt."), h("button", { onclick: () => go("privacy") }, "Datenschutz-Hinweise lesen")), rcard("datenschutz"), rcard("anbieter"), rcard("nutzung"), rcard("lizenzen"));
+  grp.recht.append(rcard("datenschutz"), rcard("anbieter"), rcard("nutzung"), rcard("lizenzen"));
   // Hick: Hauptmenü mit 5 Punkten, jeder öffnet eine Unterseite
   const SUBS = [["ich", "Profil", "Name, Firma, Logo, Darstellung"], ["listen", "Listen", "Tätigkeiten, Messgeräte, FI-Arten, FI-Typen, LS"], ["sicher", "Sicherheit", "App-Sperre, Online-Funktionen"], ["daten", "Daten", "Sicherung, Speicher, Löschen"], ["recht", "Datenschutz und Rechtliches", "Hinweise, Impressum, Nutzung, Lizenzen"]];
   const cur = SUBS.find(x => x[0] === nav.sub);
@@ -1634,18 +1633,6 @@ function viewSettings() {
   root.append(h("p", { class: "muted", style: "font-size:13px;margin-top:20px" }, "Version " + VERSION + (CFG.basis ? " (Basis Live " + CFG.basis + ")" : "")));
   return root;
 }
-function viewPrivacy() {
-  const root = h("div"), li = (t, ...c) => h("section", { class: "card" }, h("h2", { style: "margin-bottom:8px" }, t), ...c);
-  root.append(topbar("Datenschutz", () => go("settings")),
-    li("Wo liegen meine Daten?", h("p", {}, "Nur auf diesem Gerät, im Speicher deines Browsers (IndexedDB). Es gibt keinen Server, kein Konto und keine Cloud. Der Entwickler und GitHub sehen deine Berichte nicht.")),
-    li("Was verlässt das Gerät?", h("p", {}, "Ohne deine Zustimmung nichts. Die App lädt keine Schriften, Skripte oder Bilder von fremden Servern und enthält keine Statistik und kein Tracking. Das erzwingt eine Sicherheitsregel im Code. Nur wenn du „Wetter online abrufen“ einschaltest und bestätigst, geht ein gerundeter Standort an api.brightsky.dev (DWD-Daten). Wenn du „Diktieren“ einschaltest, verarbeitet dein Browser die Sprache, eventuell über Server des Herstellers. Beim Teilen und Sichern entscheidest du selbst, wohin die Datei geht.")),
-    li("Personenbezogene Daten anderer", h("p", {}, "Namen von Kollegen, Kunden und Unterschriften sind personenbezogene Daten. Für dich privat oder im Betrieb gilt: Nur das Nötige eintragen, Sicherungen verschlüsseln und sicher ablegen, nicht mehr benötigte Berichte löschen, Fotos möglichst ohne erkennbare Personen machen. Klär den Einsatz im Betrieb mit deinem Chef, bevor du Firmendaten einträgst.")),
-    li("Fotos", h("p", {}, "Fotos werden beim Speichern neu berechnet und verkleinert. Dabei fallen Standort und andere Kamera-Metadaten weg.")),
-    li("Schutz auf dem Gerät", h("p", {}, "Die Daten sind nicht extra verschlüsselt. Es schützen der Gerätecode deines Handys und, falls du sie einschaltest, die App-Sperre. Sicherungen sind immer mit Passwort verschlüsselt (ZIP mit AES-256).")),
-    li("Löschen", h("p", {}, "In den Einstellungen kannst du jederzeit einzelne Berichte, Baustellen oder alle Daten löschen. Deinstallierst du die App oder löschst die Browserdaten, sind die Daten ebenfalls weg.")));
-  return root;
-}
-
 /* ---------- 9. Start ---------- */
 addEventListener("online", () => render()); addEventListener("offline", () => render());
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.installEvt = e; if (nav.view === "home" && !S.locked) render(); });

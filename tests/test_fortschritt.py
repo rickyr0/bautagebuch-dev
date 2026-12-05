@@ -47,13 +47,16 @@ with sync_playwright() as p:
     pg.route("https://api.brightsky.dev/**", lambda route: (time.sleep(0.8), route.fulfill(status=200, content_type="application/json", body=json.dumps({"weather": [dict(x, timestamp=x["timestamp"].replace("2000-01-01", pg.evaluate("r=S.reports[0].date;r") if False else "x")) for x in WEATHER["weather"]]}))) if False else None)
     day = pg.evaluate("S.reports[0].date")
     rows = [{"timestamp": "%sT%02d:00:00+01:00" % (day, h), "source_id": 1, "temperature": 5 + h / 4, "wind_speed": 12, "cloud_cover": 20, "precipitation": 0, "condition": "dry"} for h in range(24)]
-    def slow(route): time.sleep(0.9); route.fulfill(status=200, content_type="application/json", body=json.dumps({"weather": rows}))
+    seen = []
+    def slow(route): seen.append(route.request.url); time.sleep(0.9); route.fulfill(status=200, content_type="application/json", body=json.dumps({"weather": rows}))
     pg.route("https://api.brightsky.dev/**", slow)
     pg.locator("details.sec", has_text="Wetter").first.locator("summary").click(); pg.wait_for_timeout(500)  # neue leere Berichte starten mit zugeklappten Karten
     wb = pg.get_by_role("button", name="Wetter online abrufen"); wb.click(); pg.locator(".modal:not(.closing)").get_by_role("button", name="Abrufen").click()
     pg.wait_for_selector("button.busy", timeout=3000); lab = txt(pg, "button.busy")
     check("Wetter: Fortschritt am Knopf ('Standort …' oder 'Wetter wird geladen …')", "Standort" in lab or "Wetter wird geladen" in lab, lab)
     pg.wait_for_selector(".toast.ok", timeout=8000); check("Wetter: danach Erfolgsmeldung und Knopf wieder normal", wait_gone(pg, "button.busy") and "Wetter eingetragen" in txt(pg, ".toast.ok"))
+    import re
+    check("Wetter: Standort wird auf eine Nachkommastelle gerundet (etwa 10 km)", len(seen) == 1 and re.search(r"[?&]lat=-?\d+\.\d(&|$)", seen[0]) and re.search(r"[&]lon=-?\d+\.\d(&|$)", seen[0]), seen)
     pg.unroute("https://api.brightsky.dev/**")
 
     # ---------- Fotos ----------
