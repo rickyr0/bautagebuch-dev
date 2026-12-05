@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.12.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.13.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -462,7 +462,7 @@ function viewProject() {
     h("button", { class: "primary", style: "flex:1 1 200px", onclick: () => todays ? go("report", p.id, todays.id) : newReport(p, td) }, todays ? "Heutigen Bericht öffnen" : "+ Bericht für heute"),
     h("button", { style: "flex:1 1 140px", onclick: () => pickDate(p) }, "Anderes Datum")));
   const tabs = h("div", { class: "chips", role: "tablist", style: "margin:14px 0 10px" });
-  [["berichte", "Berichte (" + rs.length + ")"], ["maengel", "Mängel (" + openDefects(p.id).length + ")"], ["bilder", "Bilder (" + rs.reduce((a, r) => a + (r.fotos || []).length, 0) + ")"], ["auswertung", "Auswertung"]].forEach(([k, l]) =>
+  [["berichte", "Berichte (" + rs.length + ")"], ["maengel", "Mängel (" + openDefects(p.id).length + ")"], ["bilder", "Bilder (" + rs.reduce((a, r) => a + (r.fotos || []).length, 0) + ")"], ["plaene", "Pläne (" + plansOf(p).length + ")"], ["auswertung", "Auswertung"]].forEach(([k, l]) =>
     tabs.append(h("button", { role: "tab", "aria-selected": nav.tab === k ? "true" : "false", class: "small" + (nav.tab === k ? " active" : ""), onclick: () => { nav.tab = k; render(false); } }, l)));
   root.append(tabs);
   if (nav.tab === "maengel") {
@@ -477,6 +477,15 @@ function viewProject() {
     if (!withPh.length) box.append(h("div", { class: "empty" }, "Noch keine Fotos."));
     else loadPhotos(withPh.flatMap(r => r.fotos.map(f => f.id))).then(() => withPh.forEach(r => { box.append(h("h3", { class: "gal-h" }, fmtDate(r.date)));
       box.append(h("div", { class: "gal" }, ...r.fotos.map(f => h("button", { class: "gal-i", "aria-label": "Foto ansehen" + (f.note ? ": " + f.note : ""), onclick: () => viewPhoto(f) }, h("img", { src: PU[f.id] || "", alt: f.note || "Baustellenfoto" }))))); }));
+  } else if (nav.tab === "plaene") {
+    const pls = plansOf(p), box = h("div"), fi = h("input", { type: "file", accept: "image/*,application/pdf", hidden: true, "aria-label": "Plan auswählen" });
+    fi.addEventListener("change", async () => { const f = fi.files[0]; fi.value = ""; if (f) await addPlan(p, f); });
+    root.append(h("button", { class: "primary", style: "width:100%;margin:2px 0 12px", onclick: () => fi.click() }, "+ Plan hinzufügen"), fi, box);
+    if (!pls.length) box.append(h("div", { class: "empty" }, "Noch kein Plan. Lege Grundrisse, Installations- oder Stromlaufpläne als Bild oder PDF ab."));
+    else loadPhotos(pls.map(x => x.id)).then(() => PLAN_ARTEN.forEach(art => { const g = pls.filter(x => (x.art || "Sonstiges") === art).sort((x, y) => x.name.localeCompare(y.name)); if (!g.length) return;
+      box.append(h("h3", { class: "gal-h" }, art + " (" + g.length + ")")); g.forEach(pl => box.append(h("button", { class: "list-item", "data-key": "pl" + pl.id, onclick: () => pl.type === "pdf" ? planMenu(p, pl, () => render()) : planViewer(p, pl) },
+        h("span", { style: "display:flex;gap:12px;align-items:center;min-width:0" }, pl.type === "pdf" ? h("span", { class: "pl-th pdf" }, "PDF") : h("img", { class: "pl-th", src: PU[pl.id] || "", alt: "" }),
+          h("span", { style: "min-width:0" }, h("div", { class: "t" }, pl.name), h("div", { class: "muted" }, [fmtDate((pl.time || "").slice(0, 10)), (pl.marks || []).length ? "✎ eingezeichnet" : ""].filter(Boolean).join(" · ")))), h("span", { class: "muted" }, "›")))); }));
   } else if (nav.tab === "auswertung") root.append(viewStats(p));
   else {
     const q = h("input", { type: "search", placeholder: "Suchen, z. B. Prüfer+Müller", value: nav.q, "aria-label": "Berichte durchsuchen" }); const list = h("div");
@@ -491,8 +500,8 @@ function viewProject() {
     q.addEventListener("input", draw); root.append(sbox(q), h("div", { style: "height:8px" }), list); if (csv) root.append(csv); draw();
   }
   root.append(h("div", { style: "margin-top:28px" }, h("button", { class: "danger small", onclick: async () => {
-    if (!(await ask("Baustelle „" + p.name + "“ mit allen Berichten und Fotos endgültig löschen?"))) return;
-    for (const r of reportsOf(p.id)) await deleteReport(r); await DB.del("projects", p.id); S.projects = S.projects.filter(x => x.id !== p.id); go("home"); } }, "Baustelle löschen")));
+    if (!(await ask("Baustelle „" + p.name + "“ mit allen Berichten, Fotos und Plänen endgültig löschen?"))) return;
+    for (const r of reportsOf(p.id)) await deleteReport(r); for (const pl of plansOf(p).slice()) await planDelete(p, pl); await DB.del("projects", p.id); S.projects = S.projects.filter(x => x.id !== p.id); go("home"); } }, "Baustelle löschen")));
   return root;
 }
 function pickDate(p) {
@@ -797,6 +806,92 @@ async function annotate(f, r) {
   let m; m = modal([cv, cols, h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Abbrechen"), h("button", { class: "primary", onclick: async () => {
     const blob = await new Promise(res => cv.toBlob(res, "image/jpeg", 0.85)); await DB.put("photos", { id: f.id, blob }); URL.revokeObjectURL(PU[f.id]); PU[f.id] = URL.createObjectURL(blob); m.remove(); render(); } }, "Speichern"))], true);
 }
+/* ---------- Pläne einer Baustelle: Bild oder PDF ablegen, ansehen, einzeichnen, teilen ---------- */
+// Ein Plan gehört zur Baustelle (p.plaene). Die Datei liegt im Speicher „photos“ (id beginnt mit „pl“). Eingezeichnetes liegt als eigene Schicht (pl.marks) auf dem Bild, das Original bleibt unverändert.
+const PLAN_ARTEN = ["Grundriss", "Installationsplan", "Stromlaufplan", "Sonstiges"];
+const PLAN_COL = [["#e53935", "Rot"], ["#1e88e5", "Blau"], ["#2e7d32", "Grün"], ["#111111", "Schwarz"]];
+const plansOf = p => p.plaene || (p.plaene = []);
+const planExt = pl => pl.type === "pdf" ? ".pdf" : ".jpg";
+function planForm(title, init) { // Name und Art abfragen
+  return new Promise(res => { let m, art = init.art; const inp = h("input", { id: "pl-name", type: "text", autocomplete: "off", value: init.name || "", maxlength: 80 });
+    const chips = h("div", { class: "chips", style: "margin:6px 0 12px" }), draw = () => { chips.replaceChildren(...PLAN_ARTEN.map(x => h("button", { type: "button", class: "small" + (x === art ? " active" : ""), "aria-pressed": x === art ? "true" : "false", onclick: () => { art = x; draw(); } }, x))); }; draw();
+    const ok = () => { const name = inp.value.trim(); if (!name) { toast("Bitte einen Namen eingeben", "hint"); inp.focus(); return; } m.remove(); res({ name, art }); };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
+    m = modal([h("h2", { style: "margin-bottom:10px" }, title), h("label", { for: "pl-name" }, "Name"), inp, h("label", {}, "Art"), chips, h("div", { class: "acts" }, h("button", { onclick: () => { m.remove(); res(null); } }, "Abbrechen"), h("button", { class: "primary", onclick: ok }, "Speichern"))]); });
+}
+async function addPlan(p, file) {
+  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+  if (!isPdf && !/^image\//.test(file.type)) return toast("Nur Bilder und PDF-Dateien können als Plan abgelegt werden", "hint");
+  if (file.size > 40e6 && !(await ask("Die Datei ist " + Math.round(file.size / 1e6) + " MB groß und belegt viel Speicher auf dem Handy. Trotzdem ablegen?", "Ablegen", false))) return;
+  const f = await planForm("Plan ablegen", { name: file.name.replace(/\.[^.]+$/, ""), art: "Installationsplan" }); if (!f) return;
+  const id = "pl" + uid(); let blob = file, w = 0, hh = 0;
+  try { if (!isPdf) { blob = await shrink(file, 3200, 0.88); const b = await createImageBitmap(blob); w = b.width; hh = b.height; } await DB.put("photos", { id, blob }); }
+  catch (e) { return toast("Plan konnte nicht gespeichert werden: " + (e.message || e.name), "warn"); }
+  plansOf(p).push({ id, name: f.name, art: f.art, type: isPdf ? "pdf" : "img", size: blob.size, time: new Date().toISOString(), marks: [], w, h: hh }); saveP(p); await flush(); toast("Plan abgelegt", true); render();
+}
+function drawMarks(ctx, marks) { // zeichnet Striche und Texte (Bildkoordinaten)
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const m of marks) { if (m.k === "t") { ctx.font = "bold " + m.f + "px sans-serif"; ctx.textBaseline = "alphabetic"; ctx.lineWidth = m.f / 4; ctx.strokeStyle = "#fff"; ctx.strokeText(m.t, m.x, m.y); ctx.fillStyle = m.c; ctx.fillText(m.t, m.x, m.y); continue; }
+    ctx.strokeStyle = m.c; ctx.lineWidth = m.w; ctx.beginPath(); m.p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (m.p.length === 1) ctx.lineTo(m.p[0][0] + .01, m.p[0][1]); ctx.stroke(); }
+}
+async function planMarkedBlob(pl, blob) { // Plan mit Einzeichnungen als JPEG (fürs Büro)
+  const bmp = await createImageBitmap(blob), cv = document.createElement("canvas"); cv.width = bmp.width; cv.height = bmp.height; const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(bmp, 0, 0); drawMarks(ctx, pl.marks || []); return await new Promise(r => cv.toBlob(r, "image/jpeg", 0.9));
+}
+async function planDelete(p, pl) { try { await DB.del("photos", pl.id); } catch (e) { } if (PU[pl.id]) { URL.revokeObjectURL(PU[pl.id]); delete PU[pl.id]; } p.plaene = plansOf(p).filter(x => x.id !== pl.id); saveP(p); await flush(); }
+function planMenu(p, pl, onChange) { // Hick: höchstens 5 Punkte
+  let m; const item = (label, fn, cls) => h("button", { class: "list-item" + (cls ? " " + cls : ""), style: "width:100%;margin-bottom:8px", onclick: async () => { m.remove(); await fn(); } }, h("span", { class: "t" }, label));
+  const share = async () => { const x = await DB.get("photos", pl.id); if (x) await saveFile(safeName(pl.name) + planExt(pl), x.blob); };
+  const rows = [];
+  if (pl.type === "pdf" && PU[pl.id]) rows.push(h("a", { class: "list-item optlink", style: "width:100%;margin-bottom:8px", href: PU[pl.id], target: "_blank", rel: "noopener", onclick: () => setTimeout(() => m.remove(), 50) }, h("span", { class: "t" }, "PDF öffnen")));
+  rows.push(item("Teilen / Speichern", share));
+  if (pl.type === "img" && (pl.marks || []).length) rows.push(item("Mit Einzeichnungen teilen", async () => { const x = await DB.get("photos", pl.id); if (x) await saveFile(safeName(pl.name) + "_markiert.jpg", await planMarkedBlob(pl, x.blob)); }));
+  rows.push(item("Name und Art ändern", async () => { const f = await planForm("Plan ändern", { name: pl.name, art: pl.art }); if (f) { pl.name = f.name; pl.art = f.art; saveP(p); await flush(); toast("Gespeichert", true); onChange && onChange(); } }));
+  if (pl.type === "img" && (pl.marks || []).length) rows.push(item("Einzeichnungen löschen", async () => { if (await ask("Alle Einzeichnungen in diesem Plan löschen? Das Original bleibt.")) { pl.marks = []; saveP(p); await flush(); onChange && onChange(true); } }, "danger"));
+  rows.push(item("Plan löschen", async () => { if (await ask("Plan „" + pl.name + "“ endgültig löschen?")) { await planDelete(p, pl); onChange && onChange("deleted"); } }, "danger"));
+  m = modal([h("h2", { style: "margin-bottom:10px" }, pl.name), ...rows, h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Abbrechen"))]);
+}
+async function planViewer(p, pl) {
+  const rec = await DB.get("photos", pl.id); if (!rec) return toast("Plan nicht gefunden", "warn");
+  const bmp = await createImageBitmap(rec.blob), W = bmp.width, H = bmp.height; if (!PU[pl.id]) PU[pl.id] = URL.createObjectURL(rec.blob);
+  const img = h("img", { src: PU[pl.id], width: W, height: H, draggable: "false", alt: pl.name }), cv = h("canvas", { width: W, height: H, "aria-label": "Einzeichnungen" }), ctx = cv.getContext("2d");
+  const box = h("div", { class: "pl-c", style: "width:" + W + "px;height:" + H + "px" }, img, cv), stage = h("div", { class: "pl-stage" }, box);
+  const marks = pl.marks || (pl.marks = []), pts = new Map(); let s = 1, tx = 0, ty = 0, fit = 1, mode = "hand", color = PLAN_COL[0][0], cur = null, pin = null, tapStart = null;
+  const sz = () => [stage.clientWidth, stage.clientHeight];
+  const clamp = () => { const [sw, sh] = sz(), w = W * s, hh = H * s; tx = w <= sw ? (sw - w) / 2 : Math.min(0, Math.max(sw - w, tx)); ty = hh <= sh ? (sh - hh) / 2 : Math.min(0, Math.max(sh - hh, ty)); };
+  const apply = () => { clamp(); box.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + s + ")"; };
+  const fitView = () => { const [sw, sh] = sz(); fit = Math.min(sw / W, sh / H) || 1; s = fit; apply(); };
+  const maxS = () => Math.max(fit * 16, 2);
+  const zoomAt = (cx, cy, ns) => { const b = stage.getBoundingClientRect(), x = cx - b.left, y = cy - b.top; ns = Math.min(maxS(), Math.max(fit, ns)); tx = x - (x - tx) * ns / s; ty = y - (y - ty) * ns / s; s = ns; apply(); };
+  const toImg = e => { const b = stage.getBoundingClientRect(); return [(e.clientX - b.left - tx) / s, (e.clientY - b.top - ty) / s]; };
+  const redraw = () => { ctx.clearRect(0, 0, W, H); drawMarks(ctx, marks); }, save = () => { pl.marks = marks; saveP(p); }; redraw();
+  const undo = h("button", { "aria-label": "Rückgängig", onclick: () => { if (!marks.length) return; marks.pop(); redraw(); save(); } }, "↶ Zurück");
+  stage.addEventListener("pointerdown", e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { if (cur) { marks.pop(); cur = null; redraw(); } tapStart = null; const [a, b] = [...pts.values()], bb = stage.getBoundingClientRect(); const cx = (a[0] + b[0]) / 2 - bb.left, cy = (a[1] + b[1]) / 2 - bb.top; pin = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s0: s, ax: (cx - tx) / s, ay: (cy - ty) / s }; return; }
+    if (pts.size > 2) return;
+    if (mode === "pen") { const [x, y] = toImg(e); cur = { k: "s", c: color, w: Math.max(1.5, 3.5 / s), p: [[x, y]] }; marks.push(cur); ctx.lineCap = "round"; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, cur.w / 2, 0, 7); ctx.fill(); }
+    else tapStart = [e.clientX, e.clientY, performance.now()]; });
+  stage.addEventListener("pointermove", e => { const o = pts.get(e.pointerId); if (!o) return; const prev = o.slice(); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2 && pin) { const [a, b] = [...pts.values()], bb = stage.getBoundingClientRect(), cx = (a[0] + b[0]) / 2 - bb.left, cy = (a[1] + b[1]) / 2 - bb.top; s = Math.min(maxS(), Math.max(fit, pin.s0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / pin.d0)); tx = cx - pin.ax * s; ty = cy - pin.ay * s; apply(); return; }
+    if (pts.size !== 1) return;
+    if (mode === "pen" && cur) { const [x, y] = toImg(e), l = cur.p[cur.p.length - 1]; cur.p.push([x, y]); ctx.strokeStyle = cur.c; ctx.lineWidth = cur.w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(x, y); ctx.stroke(); return; }
+    if (tapStart && Math.hypot(e.clientX - tapStart[0], e.clientY - tapStart[1]) > 8) tapStart = null; // wurde gezogen: kein Antippen
+    tx += e.clientX - prev[0]; ty += e.clientY - prev[1]; apply(); });
+  const up = async e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) pin = null;
+    if (cur) { cur = null; save(); return; }
+    if (tapStart && mode === "text" && pts.size === 0 && performance.now() - tapStart[2] < 600) { const [x, y] = toImg(e), ts = tapStart; tapStart = null; const t = await promptText("Text einfügen", "Text (z. B. Steckdose)", { ok: "Einfügen" }); if (t && t.trim()) { marks.push({ k: "t", c: color, t: t.trim(), x, y, f: Math.max(8, 20 / s) }); redraw(); save(); } }
+    tapStart = null; };
+  stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+  stage.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, s * (e.deltaY < 0 ? 1.25 : 0.8)); }, { passive: false });
+  const modes = h("div", { class: "acts" }), colors = h("div", { class: "pl-col" });
+  const drawBar = () => { modes.replaceChildren(...[["hand", "Bewegen"], ["pen", "Zeichnen"], ["text", "Text"]].map(([k, l]) => h("button", { class: mode === k ? "primary" : "", "aria-pressed": mode === k ? "true" : "false", onclick: () => { mode = k; drawBar(); } }, l)), undo);
+    colors.hidden = mode === "hand"; colors.replaceChildren(...PLAN_COL.map(([c, n]) => h("button", { class: c === color ? "on" : "", "aria-label": n, "aria-pressed": c === color ? "true" : "false", style: "background:" + c, onclick: () => { color = c; drawBar(); } }))); }; drawBar();
+  let ov; const close = async () => { await flush(); document.body.style.overflow = ""; ov.remove(); render(); };
+  ov = h("div", { class: "fs plan", role: "dialog", "aria-modal": "true", "aria-label": "Plan " + pl.name },
+    h("div", { class: "pl-top" }, h("button", { onclick: close }, "‹ Fertig"), h("div", { class: "pl-t" }, pl.name), h("button", { "aria-label": "Weitere Aktionen", onclick: () => planMenu(p, pl, r => { if (r === "deleted") { ov.remove(); document.body.style.overflow = ""; render(); } else if (r === true) { marks.length = 0; redraw(); } else ov.querySelector(".pl-t").textContent = pl.name; }) }, "⋯")),
+    stage, colors, modes);
+  document.body.append(ov); document.body.style.overflow = "hidden"; fitView();
+}
 /* ---------- 7. Wetter (freiwillig) und Diktat (freiwillig) ---------- */
 function wmo(c) { if (c === 0) return "Sonnig"; if (c <= 2) return "Heiter"; if (c === 3) return "Bewölkt"; if (c === 45 || c === 48) return "Nebel"; if (c >= 95) return "Gewitter"; if (c >= 80 && c <= 82) return "Schauer"; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "Schnee"; return "Regen"; }
 async function fetchWeather(r, btn) { // Daten des Deutschen Wetterdienstes (DWD), geliefert über die freie Schnittstelle api.brightsky.dev. Nur für Orte in Deutschland.
@@ -1069,6 +1164,9 @@ async function buildBackupZip(password, prog = toast) { // alles in einer ZIP: W
     for (const m of maengelOf(r).filter(x => x.status === "erledigt" && x.fix)) files.push({ name: uniq("Mängelbehebungen/" + dir + "/" + (m.fix.date || r.date) + "_" + safeName(m.text).slice(0, 40) + ".pdf"), data: await blobBytes(await buildFixPdf(r, p, m)) });
     for (const id of fixPhotoIds(r)) { const x = await DB.get("photos", id); if (x) files.push({ name: "Bilder/" + dir + "/" + r.date + "/Mangel_" + id + ".jpg", data: await blobBytes(x.blob) }); }
     let n = 0; for (const f of r.fotos || []) { const x = await DB.get("photos", f.id); if (x) files.push({ name: "Bilder/" + dir + "/" + r.date + "/" + pad2(++n) + "_" + f.id + ".jpg", data: await blobBytes(x.blob) }); } }
+  for (const p of S.projects) for (const pl of plansOf(p)) { const x = await DB.get("photos", pl.id); if (!x) continue; const dir = safeName(p.name), base = safeName(pl.art + "_" + pl.name).slice(0, 60);
+    files.push({ name: uniq("Plaene/" + dir + "/" + base + "_" + pl.id + planExt(pl)), data: await blobBytes(x.blob) });
+    if (pl.type === "img" && (pl.marks || []).length) files.push({ name: uniq("Plaene/" + dir + "/" + base + "_markiert.jpg"), data: await blobBytes(await planMarkedBlob(pl, x.blob)) }); }
   files.push({ name: "Lies-mich.txt", data: enc.encode("Bautagebuch-Sicherung vom " + fmtDT(new Date().toISOString()) + "\r\n\r\nbautagebuch-daten.json   Daten zum Wiederherstellen in der Bautagebuch-App (Einstellungen, Sicherung einlesen). Bitte nicht ändern.\r\nAuswertung.xlsx   Übersicht, Personal, Messwerte, Mängel, Zählerstände (Excel)\r\nBerichte/   Alle Berichte als PDF, je Baustelle, nach Datum\r\nMängelbehebungen/   Behobene Mängel als PDF, je Baustelle, nach Datum\r\nBilder/   Alle Fotos, je Baustelle und Datum\r\n\r\nDiese ZIP-Datei ist mit AES-256 verschlüsselt. Öffnen mit 7-Zip, Keka, The Unarchiver oder WinRAR.\r\n") });
   prog("Wird verschlüsselt …"); return await zipStore(files, password);
 }
@@ -1089,7 +1187,7 @@ async function importBackup(file) {
     else { const t = JSON.parse(await file.text()); if (t.enc && t.kind === "zip") { const pw = await promptText("Sicherung entschlüsseln", "Passwort", { password: true, ok: "Öffnen" }); if (pw == null) return; try { zipSrc = new Blob([await decryptBytes(t, pw)]); } catch (e) { return toast("Falsches Passwort oder beschädigte Datei", "warn"); } } }
     if (zipSrc) {
       let z; try { z = await zipRead(zipSrc, zpw); } catch (e) { return toast(e.message === "PASSWORD" ? "Falsches Passwort oder beschädigte Datei" : "Einlesen fehlgeschlagen: " + e.message); } const j = z["bautagebuch-daten.json"] || z["Sicherung/bautagebuch-daten.json"]; if (!j) return toast("In dieser ZIP-Datei fehlen die Wiederherstellungsdaten", "warn");
-      o = JSON.parse(new TextDecoder().decode(j)); for (const [n, d] of Object.entries(z)) { const m = /^(?:Fotos|Bilder)\/.*_(f[a-z0-9]+)\.jpg$/.exec(n); if (m) photos.push({ id: m[1], blob: new Blob([d], { type: "image/jpeg" }) }); }
+      o = JSON.parse(new TextDecoder().decode(j)); for (const [n, d] of Object.entries(z)) { const m = /^(?:Fotos|Bilder)\/.*_(f[a-z0-9]+)\.jpg$/.exec(n); if (m) photos.push({ id: m[1], blob: new Blob([d], { type: "image/jpeg" }) }); const mp = /^Plaene\/.*_(pl[a-z0-9]+)\.(jpg|pdf)$/.exec(n); if (mp) photos.push({ id: mp[1], blob: new Blob([d], { type: mp[2] === "pdf" ? "application/pdf" : "image/jpeg" }) }); }
     } else {
       o = JSON.parse(await file.text());
       if (o.enc) { const pw = await promptText("Sicherung entschlüsseln", "Passwort", { password: true, ok: "Öffnen" }); if (pw == null) return; try { o = JSON.parse(await decryptText(o, pw)); } catch (e) { return toast("Falsches Passwort oder beschädigte Datei", "warn"); } }
@@ -1383,6 +1481,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.13.0": ["Neuer Reiter „Pläne“ in der Baustelle: Bilder und PDF ablegen", "Pläne ansehen, zoomen und einzeichnen, Original bleibt unverändert", "Plan teilen, auch mit Einzeichnungen", "Einstellungen: „Ich und Firma“ heißt jetzt „Profil“"],
   "0.12.1": ["Test-Update: nur zum Ausprobieren der Karte „Neuigkeiten“, sonst nichts geändert"],
   "0.12.0": ["Bericht hat 4 Reiter: Tag, Arbeit, Notizen, Abschluss", "Einstellungen in 4 Bereiche aufgeteilt", "Bericht löschen steht hinter dem ⋯-Knopf", "Neue Karte „Neuigkeiten“ auf der Startseite"] };
 async function doUpdate(btn, info) { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";

@@ -75,3 +75,10 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Einstellungen: 4 Menüpunkte (Profil, Listen, Sicherheit, Daten). Jeder öffnet eine Unterseite, der Zurück-Pfeil führt ins Menü.
 - Startseite: eine Karte „Neuigkeiten“ für Update-Hinweis, fehlende Sicherung und „Neu in Version …“ (mit „Verstanden“). Der alte Update-Hinweis unten am Bildschirm ist weg. Die Texte für „Neu in Version“ stehen in `CHANGES` in app.js.
 - Tests: `tests/test_hick.py`.
+
+## Pläne (0.13.0)
+- Reiter „Pläne“ in der Baustelle. Bilder (Foto, Scan) und PDF ablegen, Name und Art (Grundriss, Installationsplan, Stromlaufplan, Sonstiges) festlegen.
+- Bildpläne: ansehen, mit zwei Fingern zoomen, mit einem Finger verschieben. Modi Bewegen, Zeichnen (4 Farben) und Text, dazu Rückgängig. Die Einzeichnungen liegen als eigene Schicht auf dem Plan, das Original bleibt unverändert.
+- Teilen: Original oder „Mit Einzeichnungen“ als JPEG (fürs Büro). PDF-Pläne lassen sich öffnen und teilen, aber nicht in der App beschriften.
+- Die Sicherung (ZIP) enthält einen Ordner „Plaene“ mit Originalen und, wenn vorhanden, der markierten Fassung. Beim Einlesen kommen Pläne samt Einzeichnungen zurück.
+- Tests: `tests/test_plaene.py`.

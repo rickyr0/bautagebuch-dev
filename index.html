@@ -226,6 +226,17 @@ details.sec[hidden]{display:none}
 .news .nitem{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
 .news .nitem:first-of-type{border-top:0}.news .nitem>div{flex:1 1 180px}.news .bad{color:var(--warn)}
 .newsl{margin:4px 0 0;padding-left:18px;font-size:14px;color:var(--muted)}
+.chips[role=tablist]>:last-child:nth-child(odd){grid-column:1/-1}
+.fs ~ .modal{z-index:60}
+.fs.plan{background:#202124}
+.fs.plan .pl-top{display:flex;align-items:center;gap:8px;padding:8px 10px}.fs.plan .pl-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;text-align:center;color:#fff}
+.fs.plan .pl-stage{flex:1;min-height:0;overflow:hidden;position:relative;touch-action:none;background:#2b2c2f}
+.fs.plan .pl-c{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;will-change:transform}
+.fs.plan .pl-c img{display:block;width:100%;height:100%;max-width:none;max-height:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;-webkit-touch-callout:none}
+.fs.plan canvas{position:absolute;left:0;top:0;width:100%;height:100%;background:transparent;border:0;border-radius:0;touch-action:none}
+.fs.plan .pl-col{display:flex;gap:14px;justify-content:center;padding:10px 10px 0}.fs.plan .pl-col[hidden]{display:none}
+.fs.plan .pl-col button{width:48px;height:48px;min-width:48px;min-height:48px;padding:0;border-radius:50%;border:3px solid #fff}.fs.plan .pl-col button.on{outline:3px solid #fdd835;outline-offset:2px}
+.pl-th{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#fff;flex:0 0 56px;border:1px solid var(--line)}.pl-th.pdf{display:flex;align-items:center;justify-content:center;font-weight:800;color:#c62828;font-size:15px}
 </style>
 </head>
 <body>
