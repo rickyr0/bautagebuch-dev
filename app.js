@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.12.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.12.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -1434,7 +1434,7 @@ function viewSettings() {
       if (!(await ask("Wirklich ALLE Daten auf diesem Gerät löschen?", "Weiter"))) return; if (!(await ask("Letzte Rückfrage: Alles löschen? Hast du eine Sicherung?", "Alles löschen"))) return;
       await wipeAll(); toast("Alle Daten gelöscht"); go("home"); } }, "Alle Daten löschen")));
   // Hick: Hauptmenü mit 4 Punkten, jeder öffnet eine Unterseite
-  const SUBS = [["ich", "Ich und Firma", "Name, Firma, Logo, Darstellung"], ["listen", "Listen", "Tätigkeiten, Messgeräte, FI-Arten, FI-Typen, LS"], ["sicher", "Sicherheit", "App-Sperre, Online-Funktionen"], ["daten", "Daten", "Sicherung, Speicher, Datenschutz, Löschen"]];
+  const SUBS = [["ich", "Profil", "Name, Firma, Logo, Darstellung"], ["listen", "Listen", "Tätigkeiten, Messgeräte, FI-Arten, FI-Typen, LS"], ["sicher", "Sicherheit", "App-Sperre, Online-Funktionen"], ["daten", "Daten", "Sicherung, Speicher, Datenschutz, Löschen"]];
   const cur = SUBS.find(x => x[0] === nav.sub);
   if (cur) { root.append(topbar(cur[1], () => setSub(null)), grp[cur[0]]); return root; }
   root.append(topbar("Einstellungen", () => go("home")));

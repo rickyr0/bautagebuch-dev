@@ -72,6 +72,6 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 ## Runde 9: Hick, weniger Auswahlen auf einmal (0.12.0)
 - Bericht: 4 Reiter statt 12 Karten untereinander. Tag (Wetter, Personal, Geräte) · Arbeit (Leistungen, Material, Zähler, Messprotokoll) · Notizen (Anmerkungen, Anordnungen, Mängel) · Abschluss (Fotos, Unterschriften).
 - Untere Leiste im Bericht: PDF, Abschließen und ⋯. „Bericht löschen“ steht nur noch hinter ⋯.
-- Einstellungen: 4 Menüpunkte (Ich und Firma, Listen, Sicherheit, Daten). Jeder öffnet eine Unterseite, der Zurück-Pfeil führt ins Menü.
+- Einstellungen: 4 Menüpunkte (Profil, Listen, Sicherheit, Daten). Jeder öffnet eine Unterseite, der Zurück-Pfeil führt ins Menü.
 - Startseite: eine Karte „Neuigkeiten“ für Update-Hinweis, fehlende Sicherung und „Neu in Version …“ (mit „Verstanden“). Der alte Update-Hinweis unten am Bildschirm ist weg. Die Texte für „Neu in Version“ stehen in `CHANGES` in app.js.
 - Tests: `tests/test_hick.py`.
