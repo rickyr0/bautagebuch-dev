@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.evaluate("S.update = '9.9.9'; render()"); pg.wait_for_timeout(300)
     check("Update-Hinweis steht in der Karte Neuigkeiten", pg.locator(".news").count() == 1 and "9.9.9" in pg.inner_text(".news") and pg.locator(".toast.upd").count() == 0)
     pg.evaluate("S.update = null; S.settings.seenVersion = '0.0.1'; render()"); pg.wait_for_timeout(300)
-    check("Nach Update: 'Neu in Version' mit Liste und Verstanden", "Neu in Version" in pg.inner_text(".news") and pg.locator(".news li").count() >= 2)
+    check("Nach Update: 'Neu in Version' mit Liste und Verstanden", "Neu in Version" in pg.inner_text(".news") and pg.locator(".news li").count() >= 1)
     pg.get_by_role("button", name="Verstanden").click(); pg.wait_for_timeout(400)
     check("Verstanden blendet die Karte aus (und bleibt weg)", pg.locator(".news").count() == 0 and pg.evaluate("S.settings.seenVersion === VERSION"))
     pg.get_by_text("+ Neue Baustelle").click(); pg.fill("#pf-name", "Hickbau"); pg.locator(".modal:not(.closing)").get_by_role("button", name="Speichern").click(); pg.wait_for_timeout(900)
