@@ -82,3 +82,9 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Teilen: Original oder „Mit Einzeichnungen“ als JPEG (fürs Büro). PDF-Pläne lassen sich öffnen und teilen, aber nicht in der App beschriften.
 - Die Sicherung (ZIP) enthält einen Ordner „Plaene“ mit Originalen und, wenn vorhanden, der markierten Fassung. Beim Einlesen kommen Pläne samt Einzeichnungen zurück.
 - Tests: `tests/test_plaene.py`.
+
+## Pläne: Text verschieben und Radierer (0.13.1)
+- Text in einem Plan lässt sich im Modus Bewegen oder Text antippen und verschieben. Trifft der Finger keinen Text, bewegt sich wie bisher der Plan.
+- Neuer Modus „Radierer“: ziehen über Striche oder Texte löscht sie ganz (nicht nur ein Stück).
+- „Zurück“ macht jetzt Zeichnen, Text einfügen, Verschieben und Radieren schrittweise rückgängig (bis 50 Schritte, solange der Plan offen ist).
+- Die Knöpfe unten sind etwas schmaler, damit fünf auf ein Handy passen.

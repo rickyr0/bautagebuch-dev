@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.13.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.13.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -856,7 +856,8 @@ async function planViewer(p, pl) {
   const bmp = await createImageBitmap(rec.blob), W = bmp.width, H = bmp.height; if (!PU[pl.id]) PU[pl.id] = URL.createObjectURL(rec.blob);
   const img = h("img", { src: PU[pl.id], width: W, height: H, draggable: "false", alt: pl.name }), cv = h("canvas", { width: W, height: H, "aria-label": "Einzeichnungen" }), ctx = cv.getContext("2d");
   const box = h("div", { class: "pl-c", style: "width:" + W + "px;height:" + H + "px" }, img, cv), stage = h("div", { class: "pl-stage" }, box);
-  const marks = pl.marks || (pl.marks = []), pts = new Map(); let s = 1, tx = 0, ty = 0, fit = 1, mode = "hand", color = PLAN_COL[0][0], cur = null, pin = null, tapStart = null;
+  const marks = pl.marks || (pl.marks = []), pts = new Map(); let s = 1, tx = 0, ty = 0, fit = 1, mode = "hand", color = PLAN_COL[0][0], cur = null, pin = null, tapStart = null, drag = null, er = null; const hist = []; // hist = Schritte für „Zurück“ (Merkliste der früheren Zustände)
+  const pushH = snap => { hist.push(snap); if (hist.length > 50) hist.shift(); };
   const sz = () => [stage.clientWidth, stage.clientHeight];
   const clamp = () => { const [sw, sh] = sz(), w = W * s, hh = H * s; tx = w <= sw ? (sw - w) / 2 : Math.min(0, Math.max(sw - w, tx)); ty = hh <= sh ? (sh - hh) / 2 : Math.min(0, Math.max(sh - hh, ty)); };
   const apply = () => { clamp(); box.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + s + ")"; };
@@ -865,30 +866,41 @@ async function planViewer(p, pl) {
   const zoomAt = (cx, cy, ns) => { const b = stage.getBoundingClientRect(), x = cx - b.left, y = cy - b.top; ns = Math.min(maxS(), Math.max(fit, ns)); tx = x - (x - tx) * ns / s; ty = y - (y - ty) * ns / s; s = ns; apply(); };
   const toImg = e => { const b = stage.getBoundingClientRect(); return [(e.clientX - b.left - tx) / s, (e.clientY - b.top - ty) / s]; };
   const redraw = () => { ctx.clearRect(0, 0, W, H); drawMarks(ctx, marks); }, save = () => { pl.marks = marks; saveP(p); }; redraw();
-  const undo = h("button", { "aria-label": "Rückgängig", onclick: () => { if (!marks.length) return; marks.pop(); redraw(); save(); } }, "↶ Zurück");
+  const undo = h("button", { "aria-label": "Rückgängig", onclick: () => { if (!hist.length) return; marks.splice(0, marks.length, ...hist.pop()); redraw(); save(); } }, "↶ Zurück");
+  // Treffer-Prüfung: Text hat ein Rechteck, ein Strich wird auf Abstand zu seinen Linienstücken geprüft (großzügig, damit man mit dem Finger trifft)
+  const textHit = (m, x, y, pad) => { ctx.font = "bold " + m.f + "px sans-serif"; const w = ctx.measureText(m.t).width; return x >= m.x - pad && x <= m.x + w + pad && y >= m.y - m.f - pad && y <= m.y + m.f * .3 + pad; };
+  const segD = (px, py, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l)) : 0; return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); };
+  const hitMark = (m, x, y, pad) => { if (m.k === "t") return textHit(m, x, y, pad); const r = pad + m.w / 2; if (m.p.length === 1) return Math.hypot(x - m.p[0][0], y - m.p[0][1]) <= r; for (let i = 1; i < m.p.length; i++) if (segD(x, y, m.p[i - 1], m.p[i]) <= r) return true; return false; };
+  const textAt = (x, y) => { for (let i = marks.length - 1; i >= 0; i--) if (marks[i].k === "t" && textHit(marks[i], x, y, 14 / s)) return i; return -1; };
+  const eraseAt = e => { const [x, y] = toImg(e); let any = false; for (let i = marks.length - 1; i >= 0; i--) if (hitMark(marks[i], x, y, 16 / s)) { marks.splice(i, 1); any = true; } if (any) { er.hit = true; redraw(); } };
   stage.addEventListener("pointerdown", e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 2) { if (cur) { marks.pop(); cur = null; redraw(); } tapStart = null; const [a, b] = [...pts.values()], bb = stage.getBoundingClientRect(); const cx = (a[0] + b[0]) / 2 - bb.left, cy = (a[1] + b[1]) / 2 - bb.top; pin = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s0: s, ax: (cx - tx) / s, ay: (cy - ty) / s }; return; }
+    if (pts.size === 2) { if (cur) { marks.pop(); hist.pop(); cur = null; redraw(); } if (drag) { marks.splice(0, marks.length, ...drag.snap); drag = null; redraw(); } if (er) { marks.splice(0, marks.length, ...er.snap); er = null; redraw(); } tapStart = null; const [a, b] = [...pts.values()], bb = stage.getBoundingClientRect(); const cx = (a[0] + b[0]) / 2 - bb.left, cy = (a[1] + b[1]) / 2 - bb.top; pin = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s0: s, ax: (cx - tx) / s, ay: (cy - ty) / s }; return; }
     if (pts.size > 2) return;
-    if (mode === "pen") { const [x, y] = toImg(e); cur = { k: "s", c: color, w: Math.max(1.5, 3.5 / s), p: [[x, y]] }; marks.push(cur); ctx.lineCap = "round"; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, cur.w / 2, 0, 7); ctx.fill(); }
-    else tapStart = [e.clientX, e.clientY, performance.now()]; });
+    if (mode === "pen") { const [x, y] = toImg(e); pushH(marks.slice()); cur = { k: "s", c: color, w: Math.max(1.5, 3.5 / s), p: [[x, y]] }; marks.push(cur); ctx.lineCap = "round"; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, cur.w / 2, 0, 7); ctx.fill(); }
+    else if (mode === "eraser") { er = { snap: marks.slice(), hit: false }; eraseAt(e); }
+    else { const [x, y] = toImg(e), i = textAt(x, y); if (i >= 0) drag = { i, snap: marks.slice(), dx: x - marks[i].x, dy: y - marks[i].y, moved: false }; else tapStart = [e.clientX, e.clientY, performance.now()]; } }); // Text getroffen: verschieben statt Plan bewegen
   stage.addEventListener("pointermove", e => { const o = pts.get(e.pointerId); if (!o) return; const prev = o.slice(); pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2 && pin) { const [a, b] = [...pts.values()], bb = stage.getBoundingClientRect(), cx = (a[0] + b[0]) / 2 - bb.left, cy = (a[1] + b[1]) / 2 - bb.top; s = Math.min(maxS(), Math.max(fit, pin.s0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / pin.d0)); tx = cx - pin.ax * s; ty = cy - pin.ay * s; apply(); return; }
     if (pts.size !== 1) return;
     if (mode === "pen" && cur) { const [x, y] = toImg(e), l = cur.p[cur.p.length - 1]; cur.p.push([x, y]); ctx.strokeStyle = cur.c; ctx.lineWidth = cur.w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(x, y); ctx.stroke(); return; }
+    if (er) { eraseAt(e); return; }
+    if (drag) { const [x, y] = toImg(e); marks[drag.i] = Object.assign({}, marks[drag.i], { x: x - drag.dx, y: y - drag.dy }); drag.moved = true; redraw(); return; }
     if (tapStart && Math.hypot(e.clientX - tapStart[0], e.clientY - tapStart[1]) > 8) tapStart = null; // wurde gezogen: kein Antippen
     tx += e.clientX - prev[0]; ty += e.clientY - prev[1]; apply(); });
   const up = async e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) pin = null;
     if (cur) { cur = null; save(); return; }
-    if (tapStart && mode === "text" && pts.size === 0 && performance.now() - tapStart[2] < 600) { const [x, y] = toImg(e), ts = tapStart; tapStart = null; const t = await promptText("Text einfügen", "Text (z. B. Steckdose)", { ok: "Einfügen" }); if (t && t.trim()) { marks.push({ k: "t", c: color, t: t.trim(), x, y, f: Math.max(8, 20 / s) }); redraw(); save(); } }
+    if (er) { if (er.hit) { pushH(er.snap); save(); } er = null; tapStart = null; return; }
+    if (drag) { if (drag.moved) { pushH(drag.snap); save(); } drag = null; tapStart = null; return; }
+    if (tapStart && mode === "text" && pts.size === 0 && performance.now() - tapStart[2] < 600) { const [x, y] = toImg(e), ts = tapStart; tapStart = null; const t = await promptText("Text einfügen", "Text (z. B. Steckdose)", { ok: "Einfügen" }); if (t && t.trim()) { pushH(marks.slice()); marks.push({ k: "t", c: color, t: t.trim(), x, y, f: Math.max(8, 20 / s) }); redraw(); save(); } }
     tapStart = null; };
   stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
   stage.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, s * (e.deltaY < 0 ? 1.25 : 0.8)); }, { passive: false });
   const modes = h("div", { class: "acts" }), colors = h("div", { class: "pl-col" });
-  const drawBar = () => { modes.replaceChildren(...[["hand", "Bewegen"], ["pen", "Zeichnen"], ["text", "Text"]].map(([k, l]) => h("button", { class: mode === k ? "primary" : "", "aria-pressed": mode === k ? "true" : "false", onclick: () => { mode = k; drawBar(); } }, l)), undo);
-    colors.hidden = mode === "hand"; colors.replaceChildren(...PLAN_COL.map(([c, n]) => h("button", { class: c === color ? "on" : "", "aria-label": n, "aria-pressed": c === color ? "true" : "false", style: "background:" + c, onclick: () => { color = c; drawBar(); } }))); }; drawBar();
+  const drawBar = () => { modes.replaceChildren(...[["hand", "Bewegen"], ["pen", "Zeichnen"], ["text", "Text"], ["eraser", "Radierer"]].map(([k, l]) => h("button", { class: mode === k ? "primary" : "", "aria-pressed": mode === k ? "true" : "false", onclick: () => { mode = k; drawBar(); } }, l)), undo);
+    colors.hidden = mode === "hand" || mode === "eraser"; colors.replaceChildren(...PLAN_COL.map(([c, n]) => h("button", { class: c === color ? "on" : "", "aria-label": n, "aria-pressed": c === color ? "true" : "false", style: "background:" + c, onclick: () => { color = c; drawBar(); } }))); }; drawBar();
   let ov; const close = async () => { await flush(); document.body.style.overflow = ""; ov.remove(); render(); };
   ov = h("div", { class: "fs plan", role: "dialog", "aria-modal": "true", "aria-label": "Plan " + pl.name },
-    h("div", { class: "pl-top" }, h("button", { onclick: close }, "‹ Fertig"), h("div", { class: "pl-t" }, pl.name), h("button", { "aria-label": "Weitere Aktionen", onclick: () => planMenu(p, pl, r => { if (r === "deleted") { ov.remove(); document.body.style.overflow = ""; render(); } else if (r === true) { marks.length = 0; redraw(); } else ov.querySelector(".pl-t").textContent = pl.name; }) }, "⋯")),
+    h("div", { class: "pl-top" }, h("button", { onclick: close }, "‹ Fertig"), h("div", { class: "pl-t" }, pl.name), h("button", { "aria-label": "Weitere Aktionen", onclick: () => planMenu(p, pl, r => { if (r === "deleted") { ov.remove(); document.body.style.overflow = ""; render(); } else if (r === true) { marks.length = 0; hist.length = 0; redraw(); } else ov.querySelector(".pl-t").textContent = pl.name; }) }, "⋯")),
     stage, colors, modes);
   document.body.append(ov); document.body.style.overflow = "hidden"; fitView();
 }
@@ -1481,6 +1493,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.13.1": ["Pläne: Text lässt sich jetzt verschieben (antippen und ziehen)", "Pläne: neuer Radierer, löscht ganze Striche und Texte, die man berührt", "„Zurück“ macht jetzt auch Verschieben und Radieren rückgängig"],
   "0.13.0": ["Neuer Reiter „Pläne“ in der Baustelle: Bilder und PDF ablegen", "Pläne ansehen, zoomen und einzeichnen, Original bleibt unverändert", "Plan teilen, auch mit Einzeichnungen", "Einstellungen: „Ich und Firma“ heißt jetzt „Profil“"],
   "0.12.1": ["Test-Update: nur zum Ausprobieren der Karte „Neuigkeiten“, sonst nichts geändert"],
   "0.12.0": ["Bericht hat 4 Reiter: Tag, Arbeit, Notizen, Abschluss", "Einstellungen in 4 Bereiche aufgeteilt", "Bericht löschen steht hinter dem ⋯-Knopf", "Neue Karte „Neuigkeiten“ auf der Startseite"] };
