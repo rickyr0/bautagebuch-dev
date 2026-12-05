@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.14.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.14.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -899,7 +899,7 @@ async function planViewer(p, pl) {
     tapStart = null; };
   stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
   stage.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, s * (e.deltaY < 0 ? 1.25 : 0.8)); }, { passive: false });
-  // Werkzeuge: ein Menü-Knopf (☰) unten, das Menü öffnet sich senkrecht nach oben. Aktueller Modus steht im Knopf.
+  // Werkzeuge: ein Menü-Knopf (☰) unten mit „Zurück“ daneben, das Menü öffnet sich senkrecht nach oben. Aktueller Modus steht im Knopf.
   const MODES = [["hand", "Bewegen"], ["pen", "Zeichnen"], ["text", "Text"], ["eraser", "Radierer"]];
   const modes = h("div", { class: "acts" }), colors = h("div", { class: "pl-col" }), menuBtn = h("button", { class: "pl-menu", "aria-haspopup": "true", "aria-expanded": "false", onclick: () => pop ? closeMenu() : openMenu() });
   const colBtns = PLAN_COL.map(([c, n]) => h("button", { "aria-label": n, style: "background:" + c, onclick: () => { color = c; refresh(); } })); colors.append(...colBtns);
@@ -907,9 +907,10 @@ async function planViewer(p, pl) {
   const refresh = () => { menuBtn.textContent = "☰  " + MODES.find(x => x[0] === mode)[1]; colors.hidden = mode === "hand" || mode === "eraser"; colBtns.forEach((b, i) => { const on = PLAN_COL[i][0] === color; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on ? "true" : "false"); }); }; // ändert nur, baut nichts neu (schnell)
   const closeMenu = () => { if (pop) { pop.remove(); back.remove(); pop = back = null; menuBtn.setAttribute("aria-expanded", "false"); } };
   const openMenu = () => { back = h("div", { class: "pl-back", onclick: closeMenu });
-    pop = h("div", { class: "pl-pop", role: "group", "aria-label": "Werkzeuge" }, ...MODES.map(([k, l]) => h("button", { class: mode === k ? "primary" : "", "aria-pressed": mode === k ? "true" : "false", onclick: () => { mode = k; closeMenu(); refresh(); } }, l)), h("button", { "aria-label": "Rückgängig", onclick: () => { closeMenu(); doUndo(); } }, "↶ Zurück"));
+    pop = h("div", { class: "pl-pop", role: "group", "aria-label": "Werkzeuge" }, ...MODES.map(([k, l]) => h("button", { class: mode === k ? "primary" : "", "aria-pressed": mode === k ? "true" : "false", onclick: () => { mode = k; closeMenu(); refresh(); } }, l)));
     ov.append(back); modes.append(pop); menuBtn.setAttribute("aria-expanded", "true"); };
-  modes.append(menuBtn); refresh();
+  const undoBtn = h("button", { class: "pl-undo", "aria-label": "Rückgängig", onclick: () => { closeMenu(); doUndo(); } }, "↶ Zurück"); // Zurück liegt direkt rechts vom ☰ (häufigste Aktion, ein Tipp)
+  modes.append(menuBtn, undoBtn); refresh();
   let ov; const close = async () => { await flush(); document.body.style.overflow = ""; ov.remove(); render(); };
   ov = h("div", { class: "fs plan", role: "dialog", "aria-modal": "true", "aria-label": "Plan " + pl.name },
     h("div", { class: "pl-top" }, h("button", { onclick: close }, "‹ Fertig"), h("div", { class: "pl-t" }, pl.name), h("button", { "aria-label": "Weitere Aktionen", onclick: () => planMenu(p, pl, r => { if (r === "deleted") { ov.remove(); document.body.style.overflow = ""; render(); } else if (r === true) { marks.length = 0; hist.length = 0; redraw(); } else ov.querySelector(".pl-t").textContent = pl.name; }) }, "⋯")),
@@ -1505,6 +1506,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.14.1": ["Pläne: „Zurück“ sitzt wieder direkt rechts neben dem ☰-Menü", "Datenschutz und Rechtliches: Datenschutzerklärung, Anbieterangaben, Nutzungs- und Haftungshinweis, Lizenzen (Platzhalter für Name, E-Mail und Datum noch offen)"],
   "0.14.0": ["Neu in den Einstellungen: „Datenschutz und Rechtliches“ (Hinweise, Impressum, Nutzung, Lizenzen und Quellen; Texte folgen)", "Karten: Hinweis, dass die Adresse an Apple bzw. Google geht", "Wetter: Hinweis nennt api.brightsky.dev als Dienst eines Dritten"],
   "0.13.2": ["Pläne: Werkzeuge jetzt in einem ☰-Menü (öffnet nach oben, mit Zurück)", "Pläne: Text durch erneutes Antippen ändern", "Pläne: schnelleres Umschalten zwischen den Werkzeugen"],
   "0.13.1": ["Pläne: Text lässt sich jetzt verschieben (antippen und ziehen)", "Pläne: neuer Radierer, löscht ganze Striche und Texte, die man berührt", "„Zurück“ macht jetzt auch Verschieben und Radieren rückgängig"],
@@ -1530,20 +1532,62 @@ async function checkUpdate() { // eine Abfrage von version.json (beim Start und 
 
 /* ---------- 5d. Einstellungen und Datenschutz ---------- */
 /* ===== TEXTE „Datenschutz und Rechtliches“ =====
-   Alle Texte dieser Seite stehen hier an einer Stelle. Jeder Eintrag ist eine Liste von Absätzen.
-   Absätze, die mit [PLATZHALTER beginnen, werden als Hinweis-Kasten gezeigt. Zum Ersetzen einfach den Text austauschen
-   (Anführungszeichen und Komma am Ende jeder Zeile stehen lassen). Die Texte liegen in der App und sind offline lesbar. */
-const RECHT = {
-  datenschutz: ["Datenschutzerklärung", ["[PLATZHALTER: Datenschutzerklärung folgt. Hier kommt der Text hin.]"]],
-  anbieter: ["Anbieterangaben (Impressum)", ["[PLATZHALTER: Name und Anschrift des Anbieters folgen. Hier kommt der Text hin.]"]],
-  nutzung: ["Nutzungs- und Haftungshinweise", ["Diese App ist kostenlos nutzbar. Der Quellcode ist nicht zur Weitergabe bestimmt.", "[PLATZHALTER: Haftungs- und weitere Nutzungshinweise folgen. Hier kommt der Text hin.]"]],
-  lizenzen: ["Lizenzen und Quellen", [
-    "Eigener Code: Die App besteht aus eigenem Code. Es sind keine fremden Programmbibliotheken eingebunden. ZIP-Sicherung, PDF- und Excel-Erstellung sind selbst geschrieben. Für die Verschlüsselung nutzt die App die Funktionen deines Browsers (Web Crypto).",
-    "Schriften: Es werden die Schriften deines Geräts verwendet, keine aus dem Internet.",
-    "Wetterdaten: Quelle: Deutscher Wetterdienst (DWD). Die Daten werden nur auf deinen Wunsch über den Dienst Bright Sky (api.brightsky.dev) abgerufen. Die App rundet und rechnet sie um (eigene Bearbeitung). Nutzungsbedingungen des DWD: dwd.de/copyright",
-    "Karten: Apple Karten und Google Maps werden nur geöffnet, wenn du sie im Karten-Dialog antippst. Es gelten die Bedingungen von Apple bzw. Google.",
-    "Diktieren: übernimmt dein Browser bzw. dein Betriebssystem, nicht diese App."]]
+   Alle Texte der Seite „Datenschutz und Rechtliches“ stehen hier an einer Stelle (Quelle: Projektdokument „rechtstexte-entwurf“, Abschnitte 1 bis 4, Stand 05.12.2026).
+   Aufbau: Jeder Eintrag ist [Überschrift, Liste von Zeilen]. Eine Zeile mit „## “ davor wird eine Zwischenüberschrift,
+   eine Zeile mit „- “ davor ein Listenpunkt (Wort vor dem ersten Doppelpunkt wird fett), alles andere ein Absatz.
+   Die Platzhalter {{NAME}}, {{MAIL}}, {{DATUM}} und {{ANBIETER}} in den Texten werden aus PLATZHALTER eingesetzt.
+   Wenn die Angaben feststehen: nur die vier Zeilen in PLATZHALTER ändern, die Texte bleiben stehen.
+   Ändert sich der Code (z. B. Wetterdienst), muss der betroffene Text angepasst werden. */
+const PLATZHALTER = {
+  NAME: "[NAME oder FIRMA]",
+  MAIL: "[PROJEKT-E-MAIL]",
+  DATUM: "[DATUM]",
+  ANBIETER: "[wird nachgetragen, sobald die Angaben feststehen]"
 };
+const RECHT = {
+  datenschutz: ["Datenschutzerklärung", [
+    "Kurz gesagt: Das Bautagebuch speichert deine Eingaben nur auf deinem Gerät. Es gibt keinen Server, der deine Berichte, Fotos oder Unterschriften empfängt. Der Anbieter hat darauf keinen Zugriff.",
+    "Anbieter der Webseite: {{NAME}}, Kontakt: {{MAIL}} (Anbieterangaben siehe eigener Punkt).",
+    "## Was auf deinem Gerät liegt",
+    "Baustellen, Berichte, Fotos, Pläne, Unterschriften und Einstellungen liegen in der Datenbank deines Browsers (IndexedDB) auf deinem Gerät. Die App verschlüsselt diese Daten nicht selbst. Geschützt sind sie durch die Sperre und die Verschlüsselung deines Geräts. Die App-Sperre (PIN, Face ID) ist nur eine Bildschirmsperre. Der Service Worker speichert die App-Dateien zwischen, damit die App offline läuft. Es gibt keine Statistik, keine Werbung, kein Tracking, keine Schriften und keine Skripte von fremden Servern.",
+    "Du löschst alles über Einstellungen und \"Alle Daten löschen\". Wenn du Browserdaten löschst oder das Gerät verlierst, sind die Daten weg. Mach deshalb regelmäßig eine Sicherung. Die Sicherung ist eine ZIP-Datei mit Passwort (AES-256). Die Dateinamen darin, also Baustellennamen und Datumsangaben, sind ohne Passwort lesbar.",
+    "## Aufruf und Updates (Hosting bei GitHub)",
+    "Die App wird über GitHub Pages bereitgestellt (GitHub Inc., USA). Beim Start, beim Herunterziehen zum Aktualisieren und bei \"Jetzt aktualisieren\" ruft dein Gerät Dateien bei GitHub ab. Dabei sieht GitHub deine IP-Adresse, den Gerätetyp und die Uhrzeit. GitHub speichert die IP-Adresse aus Sicherheitsgründen. Daten aus der App werden nicht übertragen. Rechtsgrundlage ist das berechtigte Interesse, die App bereitzustellen (Art. 6 Abs. 1 lit. f DSGVO). Dabei kann Datenübermittlung in die USA stattfinden. Näheres steht in der Datenschutzerklärung von GitHub.",
+    "## Wetter (nur nach Einschalten und Bestätigung)",
+    "Wenn du die Wetterfunktion einschaltest und bestätigst, fragt die App den Dienst api.brightsky.dev ab. Das ist der Dienst eines Dritten, der Daten des Deutschen Wetterdienstes bereitstellt. Gesendet werden der gerundete Standort, das Datum und technisch deine IP-Adresse. Der Standort kann auf eine Baustelle hindeuten. Eine Datenschutzerklärung dieses Dienstes konnten wir nicht finden. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie, indem du die Funktion ausschaltest. Schalte sie nicht ein, wenn der Baustellenstandort vertraulich ist.",
+    "## Karten (nur nach Antippen)",
+    "Wenn du im Karten-Dialog Apple Karten oder Google Maps wählst, wird die Adresse an Apple oder Google übermittelt. \"Adresse kopieren\" sendet nichts.",
+    "## Diktat (standardmäßig aus)",
+    "Das Diktat nutzt die Spracherkennung deines Browsers (Safari). Die App nimmt selbst nichts auf und sendet nichts. Ob Apple die Sprache lokal oder auf eigenen Servern auswertet, kann die App weder erkennen noch steuern. Diktiere nichts Vertrauliches.",
+    "## Fotos, Pläne, Unterschriften",
+    "Bei Fotos und Bildplänen entfernt die App Standort- und Kameradaten, weil das Bild neu gezeichnet wird. PDF-Pläne werden unverändert gespeichert, ihre Metadaten bleiben erhalten. Fotografiere Personen und lass Unterschriften nur mit Einverständnis der Betroffenen zu.",
+    "## Deine Rechte",
+    "Du kannst vom Anbieter Auskunft, Berichtigung und Löschung verlangen, soweit er Daten über dich hat. Das betrifft nur die technischen Daten beim Hosting. Anfragen zu den Protokolldaten bei GitHub richtest du an GitHub. Du kannst dich außerdem bei der zuständigen Datenschutzaufsichtsbehörde beschweren.",
+    "Stand: {{DATUM}}"]],
+  anbieter: ["Anbieterangaben (Impressum)", [
+    "Dieses Bautagebuch ist ein kostenloses Projekt in der Testphase. Es ist kein öffentliches Angebot und wird nicht beworben. Es wird nur an einzelne Testpersonen weitergegeben.",
+    "Anbieter: {{ANBIETER}}",
+    "Kontakt: {{MAIL}}"]],
+  nutzung: ["Nutzungs- und Haftungshinweis", [
+    "Das Bautagebuch ist eine kostenlose Testversion, die so bereitgestellt wird, wie sie ist. Für Funktion, Verfügbarkeit und Richtigkeit gibt es keine Zusicherung.",
+    "- Deine Verantwortung: Du bist selbst für deine Inhalte verantwortlich, auch für Messwerte und Messprotokolle. Die App ersetzt keine vorgeschriebene Dokumentation. Klär vor einer Verwendung als Nachweis mit deiner Firma, ob die App dafür gelten darf.",
+    "- Datensicherung: Die Daten liegen nur auf deinem Gerät. Gehen sie dort verloren, kann der Anbieter sie nicht wiederherstellen. Mach regelmäßig eine Sicherung. Bewahre das Sicherungs-Passwort und den Wiederherstellungscode sicher auf. Ohne beides sind verschlüsselte Sicherungen nicht lesbar.",
+    "- Haftung: Gesetzliche Haftung bei Vorsatz und grober Fahrlässigkeit sowie für Schäden an Leben, Körper und Gesundheit bleibt unberührt. Darüber hinaus ist die Haftung für die kostenlose Nutzung ausgeschlossen.",
+    "- Rechte an der App: App und Quellcode sind urheberrechtlich geschützt, alle Rechte bleiben beim Anbieter. Du darfst die App kostenlos nutzen. Weitergabe und Veränderung brauchen die Zustimmung des Anbieters.",
+    "- Daten anderer Personen: Fotos von Personen und Unterschriften nur mit deren Einverständnis."]],
+  lizenzen: ["Lizenzen und Quellen", [
+    "- Code: Die App besteht aus eigenem Code. ZIP, Verschlüsselung, PDF und Excel sind selbst geschrieben, dazu kommt die Verschlüsselungsfunktion deines Browsers. Fremdbibliotheken sind nicht eingebunden.",
+    "- Wetterdaten: Quelle: Deutscher Wetterdienst (DWD), abgerufen über den Dienst Bright Sky (brightsky.dev).",
+    "- Karten: Apple Karten und Google Maps werden nur verlinkt, nicht eingebettet.",
+    "- Schriften: Es werden nur Systemschriften verwendet."]]
+};
+function rechtCard(card, k) { // setzt eine Karte aus RECHT zusammen (Zwischenüberschriften, Listen, Absätze)
+  const out = [], sub = t => t.replace(/\{\{(\w+)\}\}/g, (m, n) => PLATZHALTER[n] || m); let ul = null;
+  for (const raw of RECHT[k][1]) { const t = sub(raw);
+    if (t.startsWith("- ")) { if (!ul) { ul = h("ul", { style: "margin:0 0 10px;padding-left:20px" }); out.push(ul); } const x = t.slice(2), i = x.indexOf(":"); ul.append(h("li", { style: "margin-bottom:6px" }, i > 0 ? h("b", {}, x.slice(0, i + 1)) : "", i > 0 ? x.slice(i + 1) : x)); continue; }
+    ul = null; out.push(t.startsWith("## ") ? h("h3", { style: "margin:14px 0 4px;font-size:15px" }, t.slice(3)) : h("p", {}, t)); }
+  return card(RECHT[k][0], ...out);
+}
 function viewSettings() {
   const root = h("div"), s = S.settings, grp = { ich: h("div"), listen: h("div"), sicher: h("div"), daten: h("div"), recht: h("div") };
   const card = (t, ...c) => h("section", { class: "card" }, h("h2", { style: "margin-bottom:10px" }, t), ...c);
@@ -1573,7 +1617,7 @@ function viewSettings() {
   grp.daten.append(card("Speicher", mem), card("Alle Daten löschen", h("p", { class: "muted" }, "Entfernt alle Baustellen, Berichte, Fotos und Einstellungen von diesem Gerät. Das kann nicht rückgängig gemacht werden."), h("button", { class: "danger", onclick: async () => {
       if (!(await ask("Wirklich ALLE Daten auf diesem Gerät löschen?", "Weiter"))) return; if (!(await ask("Letzte Rückfrage: Alles löschen? Hast du eine Sicherung?", "Alles löschen"))) return;
       await wipeAll(); toast("Alle Daten gelöscht"); go("home"); } }, "Alle Daten löschen")));
-  const rcard = k => card(RECHT[k][0], ...RECHT[k][1].map(t => h("p", { class: t.startsWith("[PLATZHALTER") ? "notice" : "" }, t)));
+  const rcard = k => rechtCard(card, k);
   grp.recht.append(card("Technische Hinweise", h("p", { class: "muted" }, "Wo liegen deine Daten, was verlässt das Gerät, was ist verschlüsselt."), h("button", { onclick: () => go("privacy") }, "Datenschutz-Hinweise lesen")), rcard("datenschutz"), rcard("anbieter"), rcard("nutzung"), rcard("lizenzen"));
   // Hick: Hauptmenü mit 5 Punkten, jeder öffnet eine Unterseite
   const SUBS = [["ich", "Profil", "Name, Firma, Logo, Darstellung"], ["listen", "Listen", "Tätigkeiten, Messgeräte, FI-Arten, FI-Typen, LS"], ["sicher", "Sicherheit", "App-Sperre, Online-Funktionen"], ["daten", "Daten", "Sicherung, Speicher, Löschen"], ["recht", "Datenschutz und Rechtliches", "Hinweise, Impressum, Nutzung, Lizenzen"]];

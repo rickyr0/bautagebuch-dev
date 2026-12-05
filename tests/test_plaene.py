@@ -12,7 +12,7 @@ PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pag
 def mode(pg, n):
     pg.locator(".pl-menu").click(); pg.wait_for_timeout(120); pg.locator(".pl-pop").get_by_role("button", name=n, exact=True).click(); pg.wait_for_timeout(120)
 def undo(pg):
-    pg.locator(".pl-menu").click(); pg.wait_for_timeout(120); pg.locator(".pl-pop").get_by_role("button", name="Rückgängig").click(); pg.wait_for_timeout(200)
+    pg.locator(".pl-undo").click(); pg.wait_for_timeout(200)
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=False); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(DEV); pg.wait_for_selector("text=Baustellen"); pg.wait_for_timeout(1200)
@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pg.locator(".list-item", has_text="EG Grundriss").click(); pg.wait_for_selector(".fs.plan"); pg.wait_for_timeout(400)
     st = pg.evaluate("(() => { const b = document.querySelector('.pl-c').getBoundingClientRect(), s = document.querySelector('.pl-stage').getBoundingClientRect(); return [b.width, b.height, s.width, s.height, b.left >= s.left - 1, b.right <= s.right + 1]; })()")
     check("Plan passt anfangs ins Bild", st[4] and st[5] and abs(st[0] / st[1] - 1.5) < .01, st)
-    check("Werkzeuge: nur ein Menü-Knopf, Menü zu, Farben erst im Zeichenmodus", pg.locator(".fs.plan .acts button").count() == 1 and pg.locator(".pl-pop").count() == 0 and pg.locator(".pl-col").is_hidden())
+    check("Werkzeuge: ☰-Knopf und Zurück, Menü zu, Farben erst im Zeichenmodus", pg.locator(".fs.plan .acts button").count() == 2 and pg.locator(".pl-pop").count() == 0 and pg.locator(".pl-col").is_hidden())
     # Zoomen (Mausrad) und Verschieben
     stg = pg.locator(".pl-stage").bounding_box(); cx, cy = stg["x"] + 200, stg["y"] + 200
     w0 = pg.locator(".pl-c").bounding_box()["width"]; pg.mouse.move(cx, cy)
@@ -104,8 +104,10 @@ with sync_playwright() as p:
     mode(pg, "Bewegen"); pg.wait_for_timeout(100)
     pg.locator(".pl-menu").click(); pg.wait_for_timeout(150)
     items = pg.locator(".pl-pop button").all_inner_texts(); bb = pg.locator(".pl-pop").bounding_box(); mb = pg.locator(".pl-menu").bounding_box()
-    check("Menü: 5 Einträge senkrecht, über dem Knopf", items == ["Bewegen", "Zeichnen", "Text", "Radierer", "↶ Zurück"] and bb["y"] + bb["height"] <= mb["y"] + 6 and min(x["height"] for x in pg.locator(".pl-pop button").all() and [b.bounding_box() for b in pg.locator(".pl-pop button").all()]) >= 44, (items, bb, mb))
+    check("Menü: 4 Einträge senkrecht, über dem Knopf", items == ["Bewegen", "Zeichnen", "Text", "Radierer"] and bb["y"] + bb["height"] <= mb["y"] + 6 and min(x["height"] for x in pg.locator(".pl-pop button").all() and [b.bounding_box() for b in pg.locator(".pl-pop button").all()]) >= 44, (items, bb, mb))
     pg.mouse.click(300, 150); pg.wait_for_timeout(200); check("Tippen daneben schließt das Menü", pg.locator(".pl-pop").count() == 0)
+    mb2 = pg.locator(".pl-menu").bounding_box(); ub = pg.locator(".pl-undo").bounding_box()
+    check("Zurück liegt rechts neben dem ☰-Knopf, gleiche Höhe, groß genug", ub["x"] >= mb2["x"] + mb2["width"] - 1 and abs(ub["y"] - mb2["y"]) < 2 and ub["height"] >= 44 and ub["width"] >= 100 and ub["x"] + ub["width"] <= 390, (mb2, ub))
     for _ in range(4): mode(pg, "Zeichnen"); mode(pg, "Bewegen")
     check("Schnelles Hin- und Herwechseln: letzter Modus gilt", "Bewegen" in pg.locator(".pl-menu").inner_text() and pg.locator(".pl-pop").count() == 0)
     # Original unverändert

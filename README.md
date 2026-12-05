@@ -108,3 +108,8 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Offen: PDF-Pläne werden unverändert abgelegt, ihre Metadaten (Autor, Programm, evtl. Ort) bleiben erhalten. Bild-Pläne und Fotos sind sauber (werden neu gezeichnet).
 - Offen: Fehlversuch-Zähler der PIN liegt nur im Arbeitsspeicher, ein App-Neustart setzt ihn zurück.
 - Entschieden: Verschlüsselung der lokalen Daten (Runde C/D) wird vorerst nicht gebaut.
+
+## Rechtstexte und Zurück (0.14.1)
+- Pläne: „Zurück“ ist wieder ein eigener Knopf, rechts neben dem ☰. Das Menü hat 4 Einträge (Bewegen, Zeichnen, Text, Radierer).
+- Die Texte aus dem Projektdokument „rechtstexte-entwurf“ (Abschnitte 1 bis 4, nur „IN DIE APP“) stehen im Block `RECHT` in app.js. Die Platzhalter sind in `PLATZHALTER` gesammelt: `NAME`, `MAIL`, `DATUM`, `ANBIETER`. Zum Eintragen nur diese vier Zeilen ändern.
+- Bekannte Abweichung zum Code: Im Nutzungshinweis steht der Wiederherstellungscode im Zusammenhang mit der Sicherung. Der Code entsperrt aber nur die App-Sperre (vergessene PIN), nicht die Sicherungs-ZIP. Text wurde unverändert übernommen, Klärung steht aus.
