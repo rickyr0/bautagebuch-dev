@@ -131,3 +131,9 @@ Die vollständige, gepflegte To-Do-Liste steht im Claude-Projekt „Bautagebuch�
 ## Rechtstexte abgeglichen (0.15.3)
 - Drei Texte aus dem Projektdokument `rechtstexte-entwurf` (Stand 05.12.2026) übernommen: Wetter-Absatz in der Datenschutzerklärung („etwa 10 km“, „Gegend einer Baustelle“), Punkt „Daten anderer Personen und Firmendaten“ im Nutzungshinweis, Wetterdaten-Quelle („Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung“). Der Rest der Abschnitte 1 bis 4 stimmt mit dem Dokument überein.
 - Test: `tests/test_recht.py` prüft die neuen Texte.
+
+## DWD-Quellenvermerk beim Wetter (0.16.0)
+- Nach „Wetter online abrufen“ merkt sich der Bericht in `weather.dwd`, welche Felder (Wetterart, Temperatur, Wind) vom Dienst kommen. Solange diese Werte unverändert dastehen, zeigt die App unter den Wetterwerten einen kleinen grauen Vermerk: „Wetterdaten – Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung (zusammengefasst und gerundet)“. Derselbe Vermerk steht im PDF und im Druck direkt unter der Wetterzeile.
+- Ändert man einen dieser Werte von Hand, verschwindet der Vermerk sofort (Vergleich mit den gemerkten Werten, keine Extra-Pflege nötig). Alte Berichte und Handeingaben haben keinen Vermerk. Ist der Wetter-Block im Bericht ausgeblendet, fehlt der Vermerk auch.
+- Nicht enthalten: Excel-Exporte (Spalte „Wetter“) tragen keinen Vermerk. Das wurde nicht angefragt.
+- Test: `tests/test_dwd.py`.

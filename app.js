@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.15.3", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.16.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -642,10 +642,11 @@ async function viewReport() {
 
   const wchips = h("div", { class: "chips pick", role: "radiogroup", "aria-label": "Wetter" });
   WEATHER.forEach(w => wchips.append(h("label", {}, h("input", { type: "radio", name: "wc", value: w, checked: r.weather.cond === w, onchange: () => { r.weather.cond = w; saveR(r); } }), w)));
-  root.append(sec("wetter", "Wetter und Arbeitszeit", wLabel(r.weather), h("div", {}, wchips, h("div", { class: "grid", style: "margin-top:10px" },
+  const dwdEl = h("p", { class: "muted", style: "font-size:12px;margin:10px 0 0" }, ""), updDwd = () => { const t = dwdNote(r); dwdEl.textContent = t; dwdEl.style.display = t ? "" : "none"; }; updDwd(); // DWD-Vermerk, verschwindet bei Handänderung
+  root.append(sec("wetter", "Wetter und Arbeitszeit", wLabel(r.weather), h("div", { oninput: updDwd, onchange: updDwd }, wchips, h("div", { class: "grid", style: "margin-top:10px" },
     fld("Temp. min °C", inp(r.weather, "tmin", { type: "number", inputmode: "decimal", step: "any", "aria-label": "Temperatur min" }), ""), fld("Temp. max °C", inp(r.weather, "tmax", { type: "number", inputmode: "decimal", step: "any", "aria-label": "Temperatur max" }), ""),
     fld("Wind", inp(r.weather, "wind", { placeholder: "z. B. schwach", "aria-label": "Wind" }), ""), fld("Arbeitsbeginn", inp(r, "von", { type: "time", "aria-label": "Arbeitsbeginn" }), ""), fld("Arbeitsende", inp(r, "bis", { type: "time", "aria-label": "Arbeitsende" }), "")),
-    S.settings.wetter ? h("button", { class: "small", style: "margin-top:10px", onclick: e => fetchWeather(r, e.currentTarget) }, "Wetter online abrufen") : null)));
+    S.settings.wetter ? h("button", { class: "small", style: "margin-top:10px", onclick: e => fetchWeather(r, e.currentTarget) }, "Wetter online abrufen") : null, dwdEl)));
 
   const pers = h("div"); r.personal.forEach((x, i) => { const nm = pickInput(r, x, "name", "Person auswählen", () => projNames(p.id).list, { ph: "Name wählen", label: "Name" });
     const om = h("button", { class: "small om" + (x.om ? " on" : ""), type: "button", "aria-pressed": x.om ? "true" : "false", "aria-label": "Obermonteur", title: "Als Obermonteur markieren", onclick: () => { const old = omName(r), was = x.om; r.personal.forEach(y => { y.om = false; }); x.om = !was; const nw = omName(r); if (!r.nameMF || r.nameMF === old) r.nameMF = nw; saveR(r); render(); } }, "OM");
@@ -922,6 +923,13 @@ async function planViewer(p, pl) {
 }
 /* ---------- 7. Wetter (freiwillig) und Diktat (freiwillig) ---------- */
 function wmo(c) { if (c === 0) return "Sonnig"; if (c <= 2) return "Heiter"; if (c === 3) return "Bewölkt"; if (c === 45 || c === 48) return "Nebel"; if (c >= 95) return "Gewitter"; if (c >= 80 && c <= 82) return "Schauer"; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "Schnee"; return "Regen"; }
+/* DWD-Quellenvermerk: Beim Online-Abruf merkt sich die App in r.weather.dwd, welche Felder vom Dienst kommen (Werte zum Zeitpunkt des Abrufs).
+   Der Vermerk wird nur gezeigt, solange diese Felder noch genau so dastehen. Ändert man einen Wert von Hand, verschwindet der Vermerk von selbst. */
+const DWD_TEXT = "Wetterdaten – Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung (zusammengefasst und gerundet)";
+function dwdNote(r) {
+  const w = (r && r.weather) || {}, d = w.dwd, ks = d ? Object.keys(d) : [];
+  return ks.length && ks.every(k => String(w[k] ?? "") === String(d[k])) ? DWD_TEXT : "";
+}
 async function fetchWeather(r, btn) { // Daten des Deutschen Wetterdienstes (DWD), geliefert über die freie Schnittstelle api.brightsky.dev. Nur für Orte in Deutschland.
   if (!navigator.onLine) return toast("Kein Netz. Wetter bitte von Hand eintragen.", "warn");
   if (!(await ask("Dein ungefährer Standort (auf etwa 10 km gerundet) und das Datum gehen jetzt an api.brightsky.dev, einen Dienst eines Dritten. Der Dienst sieht auch deine IP-Adresse. Das funktioniert nur in Deutschland. Fortfahren?", "Abrufen", false))) return;
@@ -937,8 +945,10 @@ async function fetchWeather(r, btn) { // Daten des Deutschen Wetterdienstes (DWD
       const wet = use.filter(x => (x.precipitation || 0) >= 0.2), mm = use.reduce((a, x) => a + (x.precipitation || 0), 0), cnt = k => use.filter(x => x.condition === k).length;
       let cond = ""; if (cnt("thunderstorm") >= 1) cond = "Gewitter"; else if (wet.length >= 2 && (cnt("snow") + cnt("sleet")) >= wet.length / 2) cond = "Schnee"; else if (wet.length >= 5 && mm >= 2) cond = "Regen"; else if (wet.length >= 2 && mm >= 0.5) cond = "Schauer"; else if (cnt("fog") >= 3) cond = "Nebel";
       else if (tmax != null && tmax < 0) cond = "Frost"; else if (cloud != null) cond = cloud < 30 ? "Sonnig" : cloud < 60 ? "Heiter" : "Bewölkt";
-      if (cond) r.weather.cond = cond; if (tv.length) { r.weather.tmin = String(Math.round(Math.min(...tv))); r.weather.tmax = String(Math.round(Math.max(...tv))); }
-      if (wv.length) { const w = wv.reduce((a, b) => a + b, 0) / wv.length; r.weather.wind = (w < 20 ? "schwach" : w < 40 ? "mäßig" : w < 60 ? "stark" : "Sturm") + " (Ø " + Math.round(w) + " km/h)"; }
+      const wrote = {}; // welche Felder der Dienst gerade geschrieben hat
+      if (cond) { r.weather.cond = cond; wrote.cond = cond; } if (tv.length) { r.weather.tmin = String(Math.round(Math.min(...tv))); r.weather.tmax = String(Math.round(Math.max(...tv))); wrote.tmin = r.weather.tmin; wrote.tmax = r.weather.tmax; }
+      if (wv.length) { const w = wv.reduce((a, b) => a + b, 0) / wv.length; r.weather.wind = (w < 20 ? "schwach" : w < 40 ? "mäßig" : w < 60 ? "stark" : "Sturm") + " (Ø " + Math.round(w) + " km/h)"; wrote.wind = r.weather.wind; }
+      r.weather.dwd = Object.assign({}, r.weather.dwd, wrote);
       saveR(r); render(); toast("Wetter eingetragen (Quelle: DWD)", true);
     } catch (e) { toast("Wetter-Abruf fehlgeschlagen: " + e.message, "warn"); } finally { bz.off(); }
   }, err => { bz.off(); toast("Standort nicht verfügbar: " + err.message, "warn"); }, { timeout: 12000, maximumAge: 600000 });
@@ -1053,6 +1063,7 @@ async function buildReportPdf(r, p) {
   d.para(p.name, 11, { bold: true, after: 1 }); d.para([p.adresse, p.auftraggeber && "Auftraggeber: " + p.auftraggeber, p.bauleiter && "Bauleiter: " + p.bauleiter, s.firma].filter(Boolean).join("  ·  "), 9, { gray: 0.3, after: 6 });
   const hid = k => !NOHIDE.includes(k) && (r.hidden || {})[k];
   d.table([0.2, 0.3, 0.2, 0.3], null, hid("wetter") ? [["Datum", fmtDate(r.date), "", ""]] : [["Datum", fmtDate(r.date), "Arbeitszeit", (r.von || "") + " – " + (r.bis || "")], ["Wetter", wLabel(r.weather) || "–", "Wind", r.weather.wind || "–"]], 9);
+  if (!hid("wetter") && dwdNote(r)) d.para(dwdNote(r), 7.5, { gray: 0.4, after: 2 }); // Quellenvermerk direkt unter den Wetterwerten
   if (!hid("personal")) { d.section("Personal"); d.bullets((r.personal || []).filter(x => x.name).map(x => x.name + (x.om ? " (Obermonteur)" : "") + (x.std ? " – " + x.std + " Std." : ""))); }
   if (!hid("geraete")) { d.section("Geräte und Maschinen"); d.bullets((r.geraete || []).filter(x => x.name).map(x => x.name + (x.std ? " – " + x.std + " Std." : ""))); }
   if (!hid("leistungen")) { d.section("Ausgeführte Leistungen"); d.bullets(leistungenList(r)); }
@@ -1394,7 +1405,7 @@ function reportHTML(r, p) { // Dokumentansicht. Fotos und Unterschriften bleiben
   const sigs = (defs, o) => { o = o || r; const l = defs.filter(([k, n]) => o[k] || o[n]); return l.length ? '<div class="sg">' + l.map(([k, n, lab]) => "<div>" + (o[k] ? '<img src="' + o[k] + '" alt="">' : "<br><br>") + "<br>" + esc((o[n] ? o[n] + " · " : "") + lab) + (o[k + "At"] ? "<br><small>" + esc(fmtDT(o[k + "At"])) + "</small>" : "") + "</div>").join("") + "</div>" : ""; };
   const sec = (k, title, body) => hid(k) ? "" : "<h2>" + title + "</h2>" + body;
   return (s.logo ? '<img class="logo" src="' + s.logo + '" alt="">' : "") + "<h1>Bautagesbericht</h1><p><b>" + esc(p.name) + "</b><br>" + esc([p.adresse, p.auftraggeber && "Auftraggeber: " + p.auftraggeber, p.bauleiter && "Bauleiter: " + p.bauleiter, s.firma].filter(Boolean).join(" · ")) + "</p>" +
-    (hid("wetter") ? "<table><tr><th>Datum</th><td>" + esc(fmtDate(r.date)) + "</td></tr></table>" : "<table><tr><th>Datum</th><td>" + esc(fmtDate(r.date)) + "</td><th>Arbeitszeit</th><td>" + esc(r.von) + " – " + esc(r.bis) + "</td></tr><tr><th>Wetter</th><td>" + esc(wLabel(r.weather) || "–") + "</td><th>Wind</th><td>" + esc(r.weather.wind || "–") + "</td></tr></table>") +
+    (hid("wetter") ? "<table><tr><th>Datum</th><td>" + esc(fmtDate(r.date)) + "</td></tr></table>" : "<table><tr><th>Datum</th><td>" + esc(fmtDate(r.date)) + "</td><th>Arbeitszeit</th><td>" + esc(r.von) + " – " + esc(r.bis) + "</td></tr><tr><th>Wetter</th><td>" + esc(wLabel(r.weather) || "–") + "</td><th>Wind</th><td>" + esc(r.weather.wind || "–") + "</td></tr></table>") + (!hid("wetter") && dwdNote(r) ? "<p style=\"font-size:11px;color:#666;margin:4px 0 0\">" + esc(dwdNote(r)) + "</p>" : "") +
     sec("personal", "Personal", li(r.personal)) + sec("geraete", "Geräte und Maschinen", li(r.geraete)) + sec("leistungen", "Ausgeführte Leistungen", le.length ? "<ul>" + le.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "<p class=m>–</p>") + sec("lieferungen", "Material", li(r.lieferungen)) +
     ((r.zaehler || []).some(x => x.nr || x.stand) ? sec("zaehler", "Zählerstände", tbl(["Zähler-Nr.", "Zählertyp", "Stand"], r.zaehler.filter(x => x.nr || x.stand).map(x => [x.nr, x.typ, (x.stand || "") + (x.einheit ? " " + x.einheit : "")]))) : "") +
     (pr.rows.length ? sec("pruef", "Messprotokoll", "<p>Messgerät: " + esc(pr.geraet || "–") + " · Netzform: " + esc(pr.netz || "–") + " · Prüfer: " + esc(pr.pruefer || "–") + (pr.anlage || pr.ort ? "<br>Anlage: " + esc(pr.anlage || "–") + " · Ort: " + esc(pr.ort || "–") : "") + "</p>" + tbl(["Kreis", "Schutz", "R(PE) Ω", "R(ISO) MΩ", "RCD ms", "RCD mA", "Z(S) Ω", "Hinweis"], pr.rows.map(x => { const e = evalRow(x); return [[x.kreis, x.bez, x.leitung].filter(Boolean).join(" · "), deviceText(x), x.rpe, x.riso, x.rcdMs, x.rcdMa, x.zs, !e.any ? "" : e.issues.length ? e.issues.join(", ") : "i. O."]; }))) : "") +
@@ -1508,6 +1519,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.16.0": ["Wetter: Nach dem Online-Abruf steht jetzt dauerhaft der DWD-Quellenvermerk unter den Wetterwerten, im PDF und im Druck. Wer einen Wert von Hand ändert, bei dem verschwindet der Vermerk"],
   "0.15.3": ["Datenschutz und Rechtliches: drei Texte aktualisiert (Wetter-Absatz, Hinweis zu Firmendaten, Quellenangabe Wetterdaten)"],
   "0.15.2": ["Wetter: Standort wird jetzt auf etwa 10 km gerundet (eine Nachkommastelle) statt auf 1 km", "Die Seite „Technische Hinweise“ ist weg, die Datenschutzerklärung deckt alles ab"],
   "0.15.1": ["Sicherungs-Passwort: Fortschrittsbalken zeigt, wann 14 Zeichen erreicht sind", "Nutzungshinweis: Satz zum Wiederherstellungscode berichtigt (die Sicherung braucht nur das Passwort)"],
