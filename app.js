@@ -14,8 +14,8 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.16.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
-  : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.16.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#922113", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
 
@@ -82,7 +82,7 @@ function linkify(text) { // Telefonnummern antippbar machen
    toast(text)       = einfache Meldung, ohne Animation (für häufige Dinge wie das Auge)
    toast(text, true) = Erfolg: Haken zeichnet sich, die Meldung pulsiert einmal (nur für seltene, besondere Momente)
    toast(text, "warn") = Fehler/Abbruch: rotes Kreuz, gleiche Bewegung
-   toast(text, "hint") = Hinweis zur Eingabe: oranges Ausrufezeichen, gleiche Bewegung */
+   toast(text, "hint") = Hinweis zur Eingabe: Ausrufezeichen, gleiche Bewegung */
 let toastTimer = null;
 const checkIcon = kind => { const bad = kind === "bad" || kind === true, hint = kind === "hint"; const s = h("span", { class: "ckicon" + (bad ? " bad" : hint ? " hint" : ""), "aria-hidden": "true" });
   s.innerHTML = hint ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M12 5.5v8"/><path d="M12 18.5v.01"/></svg>' : bad ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="tick" pathLength="1" d="M7 7l10 10"/><path class="tick" pathLength="1" d="M17 7L7 17"/></svg>'
@@ -1052,7 +1052,7 @@ async function pdfSigs(d, o, defs) { const list = defs.filter(([k, n]) => o[k] |
     d.y = y0 + 88; } }
 async function buildFixPdf(r, p, mg) { // eigene PDF für eine einzelne Mängelbehebung
   const d = new PdfDoc(), s = S.settings, f = mg.fix || {}; d.cur.ops.length = 0; const lb = await pdfLogo(d, s);
-  d.para("Mängelbehebung", 20, { bold: true, after: 3 }); d.y = Math.max(d.y, lb); d.line(d.M, d.y, d.W - d.M, d.y, 2, "0.83 0.34 0.04 RG"); d.y += 8;
+  d.para("Mängelbehebung", 20, { bold: true, after: 3 }); d.y = Math.max(d.y, lb); d.line(d.M, d.y, d.W - d.M, d.y, 2, "0.57 0.13 0.07 RG"); d.y += 8;
   d.para(p.name, 11, { bold: true, after: 1 }); d.para([p.adresse, p.auftraggeber && "Auftraggeber: " + p.auftraggeber, s.firma].filter(Boolean).join("  ·  "), 9, { gray: 0.3, after: 6 });
   d.section("Mangel"); d.para(mg.text || "–", 10.5, { bold: true }); d.para(["Festgestellt im Bericht vom " + fmtDate(r.date), mg.verantw && "Verantwortlich: " + mg.verantw, mg.frist && "Frist: " + fmtDate(mg.frist)].filter(Boolean).join("   ·   "), 9, { gray: 0.3 });
   d.section("Behebung"); d.para("Behoben am " + (f.date ? fmtDate(f.date) : "–"), 9, { gray: 0.3 }); d.para(f.note || "–", 9.5);
@@ -1065,7 +1065,7 @@ async function buildFixPdf(r, p, mg) { // eigene PDF für eine einzelne Mängelb
 async function buildReportPdf(r, p) {
   const d = new PdfDoc(), s = S.settings, pr = r.pruef || { rows: [] }; d.cur.ops.length = 0; let logoBottom = 0;
   if (s.logo) { try { const im = await jpegFromData(s.logo, 400), h = 38, w = Math.min(150, h * im.w / im.h); d.image(im, d.W - d.M - w, d.M - 4, w, w * im.h / im.w); logoBottom = d.M - 4 + w * im.h / im.w + 4; } catch (e) { } }
-  d.para("Bautagesbericht", 20, { bold: true, after: 3 }); d.y = Math.max(d.y, logoBottom); d.line(d.M, d.y, d.W - d.M, d.y, 2, "0.83 0.34 0.04 RG"); d.y += 8;
+  d.para("Bautagesbericht", 20, { bold: true, after: 3 }); d.y = Math.max(d.y, logoBottom); d.line(d.M, d.y, d.W - d.M, d.y, 2, "0.57 0.13 0.07 RG"); d.y += 8;
   d.para(p.name, 11, { bold: true, after: 1 }); d.para([p.adresse, p.auftraggeber && "Auftraggeber: " + p.auftraggeber, p.bauleiter && "Bauleiter: " + p.bauleiter, s.firma].filter(Boolean).join("  ·  "), 9, { gray: 0.3, after: 6 });
   const hid = k => !NOHIDE.includes(k) && (r.hidden || {})[k];
   d.table([0.2, 0.3, 0.2, 0.3], null, hid("wetter") ? [["Datum", fmtDate(r.date), "", ""]] : [["Datum", fmtDate(r.date), "Arbeitszeit", (r.von || "") + " – " + (r.bis || "")], ["Wetter", wLabel(r.weather) || "–", "Wind", r.weather.wind || "–"]], 9);
@@ -1525,6 +1525,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.16.2": ["Neue Hauptfarbe: dunkles Rot (#922113) statt Orange, in der App, im PDF und im Druck"],
   "0.16.1": ["Wetter: Temperatur lässt sich jetzt auch negativ eintragen (± Knopf neben dem Feld)", "Excel und Tabelle (CSV): neue Spalte „Wetterdaten-Quelle“ mit dem DWD-Vermerk"],
   "0.16.0": ["Wetter: Nach dem Online-Abruf steht jetzt dauerhaft der DWD-Quellenvermerk unter den Wetterwerten, im PDF und im Druck. Wer einen Wert von Hand ändert, bei dem verschwindet der Vermerk"],
   "0.15.3": ["Datenschutz und Rechtliches: drei Texte aktualisiert (Wetter-Absatz, Hinweis zu Firmendaten, Quellenangabe Wetterdaten)"],

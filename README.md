@@ -142,3 +142,7 @@ Die vollständige, gepflegte To-Do-Liste steht im Claude-Projekt „Bautagebuch�
 - Wetter, Temperatur: Die iPhone-Zahlentastatur hat kein Minuszeichen, deshalb ging „-3“ von Hand nicht. Die Felder sind jetzt Textfelder mit Zahlen-Tastatur und einem großen ±-Knopf (48 px) daneben. Der Knopf setzt oder entfernt das Minus. Erlaubt sind nur Ziffern, Komma, Punkt und ein Minus am Anfang. Ein einzelnes Minus ohne Zahl wird beim Verlassen des Feldes gelöscht.
 - Excel (Blatt „Berichte“) und die Tabelle (CSV) haben eine neue letzte Spalte „Wetterdaten-Quelle“. Sie enthält „Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung (zusammengefasst und gerundet)“ nur für Berichte, deren Wetterwerte vom Online-Abruf stammen und nicht von Hand geändert wurden.
 - Test: `tests/test_dwd.py` (erweitert), `tests/test_fitts.py` fängt zu kleine Knöpfe.
+
+## Neue Hauptfarbe (0.16.2)
+- Dunkles Rot `#922113` statt Orange: Knöpfe, Rahmen, Auswahl, PDF-Kopflinie, Druckansicht, Theme-Farbe der Live-Konfiguration. Im dunklen Modus ein hellerer Ton derselben Farbe (`#ef7b6e`), weil das dunkle Rot auf dunklem Grund zu schwach wäre (Kontrast 2,0 : 1 statt 6,4 : 1). Weiß auf dem Rot hat 8,6 : 1.
+- Unverändert: Warnrot, Hinweis-Gelb/Bernstein (`#e08a00`, für „Hinweis“-Symbole) und das Dev-Blau. Die Symbole der App (Icons als Bilddateien) wurden nicht angefasst.
