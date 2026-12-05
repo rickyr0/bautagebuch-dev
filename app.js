@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.14.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.15.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -1196,8 +1196,8 @@ async function buildBackupZip(password, prog = toast) { // alles in einer ZIP: W
   prog("Wird verschlüsselt …"); return await zipStore(files, password);
 }
 async function backupZip(btn) { // einzige Sicherungsart: eine ZIP, mit Passwort (AES-256)
-  const a = await promptText("Passwort für die Sicherung", "Passwort (mindestens 10 Zeichen)", { password: true, ok: "Weiter", hint: "Ohne dieses Passwort lässt sich die Sicherung nicht öffnen und nicht wiederherstellen. Es kann nicht zurückgesetzt werden. Nimm am besten einen langen Satz." }); if (a == null) return;
-  if (a.length < 10) return toast("Das Passwort braucht mindestens 10 Zeichen", "hint");
+  const a = await promptText("Passwort für die Sicherung", "Passwort (mindestens 14 Zeichen)", { password: true, ok: "Weiter", hint: "Ohne dieses Passwort lässt sich die Sicherung nicht öffnen und nicht wiederherstellen. Es kann nicht zurückgesetzt werden. Nimm am besten einen langen Satz. Achtung: Die Namen von Baustellen, Berichten und Bildern in der ZIP-Datei sind auch ohne Passwort lesbar, nur der Inhalt ist geschützt." }); if (a == null) return;
+  if (a.length < 14) return toast("Das Passwort braucht mindestens 14 Zeichen", "hint"); // früher 10, jetzt 14 (Runde B). Gilt nur beim Erstellen, alte Sicherungen lassen sich weiter einlesen.
   const b = await promptText("Passwort wiederholen", "Passwort", { password: true, ok: "Sichern" }); if (b == null) return; if (a !== b) return toast("Die beiden Passwörter sind verschieden", "hint");
   try { // erst wenn die Datei wirklich gespeichert/geteilt wurde, gilt die Sicherung als gemacht
     const saved = await withBusy(btn, "Sicherung wird erstellt …", async b => { const zip = await buildBackupZip(a, t => b.set(t)); return await saveFile(CFG.filePrefix + "-Sicherung-" + todayISO() + ".zip", zip); });
@@ -1506,6 +1506,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.15.0": ["Sicherung: Passwort braucht jetzt mindestens 14 Zeichen, mit Hinweis, dass die Namen in der ZIP ohne Passwort lesbar sind", "„Alle Daten löschen“ zeigt in der letzten Rückfrage, wann die letzte Sicherung war"],
   "0.14.1": ["Pläne: „Zurück“ sitzt wieder direkt rechts neben dem ☰-Menü", "Datenschutz und Rechtliches: Datenschutzerklärung, Anbieterangaben, Nutzungs- und Haftungshinweis, Lizenzen (Platzhalter für Name, E-Mail und Datum noch offen)"],
   "0.14.0": ["Neu in den Einstellungen: „Datenschutz und Rechtliches“ (Hinweise, Impressum, Nutzung, Lizenzen und Quellen; Texte folgen)", "Karten: Hinweis, dass die Adresse an Apple bzw. Google geht", "Wetter: Hinweis nennt api.brightsky.dev als Dienst eines Dritten"],
   "0.13.2": ["Pläne: Werkzeuge jetzt in einem ☰-Menü (öffnet nach oben, mit Zurück)", "Pläne: Text durch erneutes Antippen ändern", "Pläne: schnelleres Umschalten zwischen den Werkzeugen"],
@@ -1615,7 +1616,7 @@ function viewSettings() {
   const mem = h("p", { class: "muted" }, "Speicher wird geprüft …");
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const per = navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(false); per.then(pv => { mem.textContent = "Belegt: " + (e.usage / 1048576).toFixed(1) + " MB von etwa " + Math.round(e.quota / 1048576) + " MB. Dauerhafter Speicher: " + (pv ? "ja" : "nein, der Browser kann bei Platzmangel aufräumen. Eine Sicherung ist daher wichtig.") }); });
   grp.daten.append(card("Speicher", mem), card("Alle Daten löschen", h("p", { class: "muted" }, "Entfernt alle Baustellen, Berichte, Fotos und Einstellungen von diesem Gerät. Das kann nicht rückgängig gemacht werden."), h("button", { class: "danger", onclick: async () => {
-      if (!(await ask("Wirklich ALLE Daten auf diesem Gerät löschen?", "Weiter"))) return; if (!(await ask("Letzte Rückfrage: Alles löschen? Hast du eine Sicherung?", "Alles löschen"))) return;
+      if (!(await ask("Wirklich ALLE Daten auf diesem Gerät löschen?", "Weiter"))) return; const dd2 = daysSince(s.lastBackup), info = dd2 == null ? "Noch nie gesichert!" : dd2 === 0 ? "Letzte Sicherung: heute." : "Letzte Sicherung: vor " + dd2 + (dd2 === 1 ? " Tag." : " Tagen."); if (!(await ask("Letzte Rückfrage: Alles löschen? Hast du eine Sicherung? " + info, "Alles löschen"))) return;
       await wipeAll(); toast("Alle Daten gelöscht"); go("home"); } }, "Alle Daten löschen")));
   const rcard = k => rechtCard(card, k);
   grp.recht.append(card("Technische Hinweise", h("p", { class: "muted" }, "Wo liegen deine Daten, was verlässt das Gerät, was ist verschlüsselt."), h("button", { onclick: () => go("privacy") }, "Datenschutz-Hinweise lesen")), rcard("datenschutz"), rcard("anbieter"), rcard("nutzung"), rcard("lizenzen"));

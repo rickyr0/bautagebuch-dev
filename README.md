@@ -113,3 +113,10 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Pläne: „Zurück“ ist wieder ein eigener Knopf, rechts neben dem ☰. Das Menü hat 4 Einträge (Bewegen, Zeichnen, Text, Radierer).
 - Die Texte aus dem Projektdokument „rechtstexte-entwurf“ (Abschnitte 1 bis 4, nur „IN DIE APP“) stehen im Block `RECHT` in app.js. Die Platzhalter sind in `PLATZHALTER` gesammelt: `NAME`, `MAIL`, `DATUM`, `ANBIETER`. Zum Eintragen nur diese vier Zeilen ändern.
 - Bekannte Abweichung zum Code: Im Nutzungshinweis steht der Wiederherstellungscode im Zusammenhang mit der Sicherung. Der Code entsperrt aber nur die App-Sperre (vergessene PIN), nicht die Sicherungs-ZIP. Text wurde unverändert übernommen, Klärung steht aus.
+
+## Datenschutz Runde B (0.15.0)
+- Sicherungs-Passwort: mindestens 14 Zeichen (vorher 10). Gilt nur beim Erstellen, ältere Sicherungen lassen sich weiter einlesen. Der Dialog warnt, dass die Namen von Baustellen, Berichten und Bildern in der ZIP auch ohne Passwort lesbar sind.
+- „Alle Daten löschen“: Die letzte Rückfrage zeigt „Letzte Sicherung: vor … Tagen“, „heute“ oder „Noch nie gesichert!“.
+- GPS/EXIF: Es gab schon keinen Weg, wie Standortdaten aus Fotos in die Datenbank kommen (Neuzeichnen), deshalb kein Schalter. Neuer Test mit einem Foto mit GPS, Hersteller und Exif: nach dem Speichern ist nichts davon übrig, bei Berichtsfotos und Bildplänen.
+- Bekannte Lücke (bleibt auf der To-Do-Liste): PDF-Pläne werden unverändert gespeichert, Autor und Programm im PDF bleiben erhalten. Der Test hält das fest.
+- Tests: `tests/test_datenschutz_b.py`.
