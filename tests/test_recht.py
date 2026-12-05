@@ -16,6 +16,7 @@ with sync_playwright() as p:
     check("Abschnitte 1 bis 4 übernommen (Stichproben)", all(k in txt for k in ["Kurz gesagt: Das Bautagebuch speichert deine Eingaben nur auf deinem Gerät.", "Art. 6 Abs. 1 lit. f DSGVO", "Eine Datenschutzerklärung dieses Dienstes konnten wir nicht finden.", "Dieses Bautagebuch ist ein kostenloses Projekt in der Testphase.", "Weitergabe und Veränderung brauchen die Zustimmung des Anbieters.", "Quelle: Deutscher Wetterdienst (DWD), abgerufen über den Dienst Bright Sky (brightsky.dev).", "Es werden nur Systemschriften verwendet."]))
     cards = pg.locator("section.card")
     check("Layout: 7 Zwischenüberschriften, Nutzung 5 und Lizenzen 4 Listenpunkte", cards.nth(1).locator("h3").count() == 7 and cards.nth(3).locator("li").count() == 5 and cards.nth(4).locator("li").count() == 4, (cards.nth(1).locator("h3").count(), cards.nth(3).locator("li").count(), cards.nth(4).locator("li").count()))
+    check("Nutzungshinweis: Passwort allein reicht für die Sicherung (kein Wiederherstellungscode mehr im Text)", "Ohne das Passwort sind verschlüsselte Sicherungen nicht lesbar." in txt and "Wiederherstellungscode" not in txt)
     check("Technische Hinweise sind erreichbar", pg.get_by_role("button", name="Datenschutz-Hinweise lesen").count() == 1)
     # offline lesbar
     ctx.set_offline(True); pg.reload(); pg.wait_for_selector("text=Baustellen"); pg.wait_for_timeout(800)

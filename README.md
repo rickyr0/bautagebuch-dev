@@ -102,12 +102,11 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Entscheidung: keine LICENSE-Datei vorerst. Nutzungstext: kostenlos nutzbar, Quellcode nicht zur Weitergabe.
 - Tests: `tests/test_recht.py`.
 
-## To-Do Datenschutz (offen)
-- Runde B: „Alle Daten löschen“ mit Hinweis „Letzte Sicherung …“, Test mit GPS-Foto, Sicherungs-Passwort mindestens 14 Zeichen, Hinweis im Sicherungs-Dialog, dass Namen (Ordner/Dateien) ohne Passwort lesbar sind.
-- Offen: PIN-Hash liegt im Klartext in den Einstellungen (IndexedDB). Wer die Datenbank kopiert, kann die PIN offline probieren.
-- Offen: PDF-Pläne werden unverändert abgelegt, ihre Metadaten (Autor, Programm, evtl. Ort) bleiben erhalten. Bild-Pläne und Fotos sind sauber (werden neu gezeichnet).
-- Offen: Fehlversuch-Zähler der PIN liegt nur im Arbeitsspeicher, ein App-Neustart setzt ihn zurück.
-- Entschieden: Verschlüsselung der lokalen Daten (Runde C/D) wird vorerst nicht gebaut.
+## To-Do Datenschutz (Stand 0.15.1)
+Die vollständige, gepflegte To-Do-Liste steht im Claude-Projekt „Bautagebuch“ (Dokument `claude/todo-liste.md`). Kurz:
+- Januar: Projekt-E-Mail anlegen, Chef fragen (Anbieter, Kundendaten), Rechte und Lizenz klären, Wetterdienst neu bewerten, GitHub-Seite prüfen, Verschlüsselung neu bewerten, Texte von Fachperson prüfen lassen, Platzhalter in eckigen Klammern füllen.
+- Später: PIN-Hash liegt im Klartext, PIN-Fehlversuch-Zähler nur im Arbeitsspeicher, PDF-Pläne behalten ihre Metadaten.
+- Entschieden: Verschlüsselung der lokalen Daten (Runde C/D) vorerst nicht. Wetter bleibt bei Bright Sky.
 
 ## Rechtstexte und Zurück (0.14.1)
 - Pläne: „Zurück“ ist wieder ein eigener Knopf, rechts neben dem ☰. Das Menü hat 4 Einträge (Bewegen, Zeichnen, Text, Radierer).
@@ -120,3 +119,7 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - GPS/EXIF: Es gab schon keinen Weg, wie Standortdaten aus Fotos in die Datenbank kommen (Neuzeichnen), deshalb kein Schalter. Neuer Test mit einem Foto mit GPS, Hersteller und Exif: nach dem Speichern ist nichts davon übrig, bei Berichtsfotos und Bildplänen.
 - Bekannte Lücke (bleibt auf der To-Do-Liste): PDF-Pläne werden unverändert gespeichert, Autor und Programm im PDF bleiben erhalten. Der Test hält das fest.
 - Tests: `tests/test_datenschutz_b.py`.
+
+## Fortschrittsbalken im Sicherungs-Passwort (0.15.1)
+- Beim Eintippen des Sicherungs-Passworts zeigt ein Balken „x von 14 Zeichen“ und wird bei 14 grün („das reicht“). Weiter geht es weiterhin nur mit mindestens 14 Zeichen. Eingebaut in `promptText` (Option `meter`).
+- Nutzungshinweis berichtigt: Eine Sicherung braucht nur das Passwort, der Wiederherstellungscode betrifft nur die App-Sperre. (Die Bemerkung zur Abweichung in 0.14.1 ist damit erledigt.)

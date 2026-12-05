@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.15.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.15.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -139,7 +139,11 @@ function promptText(title, label, opts = {}) {
   return new Promise(res => { let m; const inp = h("input", { id: "pt-in", type: opts.password ? "password" : "text", autocomplete: "off", inputmode: opts.numeric ? "numeric" : null, value: opts.value || "" });
     const close = v => { m.remove(); res(v); };
     inp.addEventListener("keydown", e => { if (e.key === "Enter") close(inp.value); });
-    m = modal([h("h2", { style: "margin-bottom:10px" }, title), opts.hint ? h("p", { class: "muted" }, opts.hint) : null, h("label", { for: "pt-in" }, label), inp,
+    // Fortschrittsbalken (opts.meter = Mindestlänge): zeigt sofort, wie viele Zeichen schon da sind und wann es reicht
+    let meter = null; if (opts.meter) { const fill = h("div", { class: "mfill" }), txt = h("div", { class: "mtxt", "aria-live": "polite" }), bar = h("div", { class: "mbar", role: "progressbar", "aria-label": "Passwortlänge", "aria-valuemin": "0", "aria-valuemax": String(opts.meter) }, fill);
+      const upd = () => { const n = inp.value.length, done = n >= opts.meter; fill.style.width = Math.min(100, n * 100 / opts.meter) + "%"; bar.setAttribute("aria-valuenow", String(Math.min(n, opts.meter))); bar.classList.toggle("ok", done); txt.textContent = done ? "✓ " + n + " Zeichen, das reicht" : n + " von " + opts.meter + " Zeichen"; txt.classList.toggle("ok", done); };
+      inp.addEventListener("input", upd); upd(); meter = h("div", { class: "meter" }, bar, txt); }
+    m = modal([h("h2", { style: "margin-bottom:10px" }, title), opts.hint ? h("p", { class: "muted" }, opts.hint) : null, h("label", { for: "pt-in" }, label), inp, meter,
       h("div", { class: "acts" }, h("button", { onclick: () => close(null) }, "Abbrechen"), h("button", { class: "primary", onclick: () => close(inp.value) }, opts.ok || "OK"))]);
     setTimeout(() => inp.focus(), 30); });
 }
@@ -1196,7 +1200,7 @@ async function buildBackupZip(password, prog = toast) { // alles in einer ZIP: W
   prog("Wird verschlüsselt …"); return await zipStore(files, password);
 }
 async function backupZip(btn) { // einzige Sicherungsart: eine ZIP, mit Passwort (AES-256)
-  const a = await promptText("Passwort für die Sicherung", "Passwort (mindestens 14 Zeichen)", { password: true, ok: "Weiter", hint: "Ohne dieses Passwort lässt sich die Sicherung nicht öffnen und nicht wiederherstellen. Es kann nicht zurückgesetzt werden. Nimm am besten einen langen Satz. Achtung: Die Namen von Baustellen, Berichten und Bildern in der ZIP-Datei sind auch ohne Passwort lesbar, nur der Inhalt ist geschützt." }); if (a == null) return;
+  const a = await promptText("Passwort für die Sicherung", "Passwort (mindestens 14 Zeichen)", { password: true, meter: 14, ok: "Weiter", hint: "Ohne dieses Passwort lässt sich die Sicherung nicht öffnen und nicht wiederherstellen. Es kann nicht zurückgesetzt werden. Nimm am besten einen langen Satz. Achtung: Die Namen von Baustellen, Berichten und Bildern in der ZIP-Datei sind auch ohne Passwort lesbar, nur der Inhalt ist geschützt." }); if (a == null) return;
   if (a.length < 14) return toast("Das Passwort braucht mindestens 14 Zeichen", "hint"); // früher 10, jetzt 14 (Runde B). Gilt nur beim Erstellen, alte Sicherungen lassen sich weiter einlesen.
   const b = await promptText("Passwort wiederholen", "Passwort", { password: true, ok: "Sichern" }); if (b == null) return; if (a !== b) return toast("Die beiden Passwörter sind verschieden", "hint");
   try { // erst wenn die Datei wirklich gespeichert/geteilt wurde, gilt die Sicherung als gemacht
@@ -1506,6 +1510,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.15.1": ["Sicherungs-Passwort: Fortschrittsbalken zeigt, wann 14 Zeichen erreicht sind", "Nutzungshinweis: Satz zum Wiederherstellungscode berichtigt (die Sicherung braucht nur das Passwort)"],
   "0.15.0": ["Sicherung: Passwort braucht jetzt mindestens 14 Zeichen, mit Hinweis, dass die Namen in der ZIP ohne Passwort lesbar sind", "„Alle Daten löschen“ zeigt in der letzten Rückfrage, wann die letzte Sicherung war"],
   "0.14.1": ["Pläne: „Zurück“ sitzt wieder direkt rechts neben dem ☰-Menü", "Datenschutz und Rechtliches: Datenschutzerklärung, Anbieterangaben, Nutzungs- und Haftungshinweis, Lizenzen (Platzhalter für Name, E-Mail und Datum noch offen)"],
   "0.14.0": ["Neu in den Einstellungen: „Datenschutz und Rechtliches“ (Hinweise, Impressum, Nutzung, Lizenzen und Quellen; Texte folgen)", "Karten: Hinweis, dass die Adresse an Apple bzw. Google geht", "Wetter: Hinweis nennt api.brightsky.dev als Dienst eines Dritten"],
@@ -1572,7 +1577,7 @@ const RECHT = {
   nutzung: ["Nutzungs- und Haftungshinweis", [
     "Das Bautagebuch ist eine kostenlose Testversion, die so bereitgestellt wird, wie sie ist. Für Funktion, Verfügbarkeit und Richtigkeit gibt es keine Zusicherung.",
     "- Deine Verantwortung: Du bist selbst für deine Inhalte verantwortlich, auch für Messwerte und Messprotokolle. Die App ersetzt keine vorgeschriebene Dokumentation. Klär vor einer Verwendung als Nachweis mit deiner Firma, ob die App dafür gelten darf.",
-    "- Datensicherung: Die Daten liegen nur auf deinem Gerät. Gehen sie dort verloren, kann der Anbieter sie nicht wiederherstellen. Mach regelmäßig eine Sicherung. Bewahre das Sicherungs-Passwort und den Wiederherstellungscode sicher auf. Ohne beides sind verschlüsselte Sicherungen nicht lesbar.",
+    "- Datensicherung: Die Daten liegen nur auf deinem Gerät. Gehen sie dort verloren, kann der Anbieter sie nicht wiederherstellen. Mach regelmäßig eine Sicherung. Bewahre das Sicherungs-Passwort sicher auf. Ohne das Passwort sind verschlüsselte Sicherungen nicht lesbar.",
     "- Haftung: Gesetzliche Haftung bei Vorsatz und grober Fahrlässigkeit sowie für Schäden an Leben, Körper und Gesundheit bleibt unberührt. Darüber hinaus ist die Haftung für die kostenlose Nutzung ausgeschlossen.",
     "- Rechte an der App: App und Quellcode sind urheberrechtlich geschützt, alle Rechte bleiben beim Anbieter. Du darfst die App kostenlos nutzen. Weitergabe und Veränderung brauchen die Zustimmung des Anbieters.",
     "- Daten anderer Personen: Fotos von Personen und Unterschriften nur mit deren Einverständnis."]],
