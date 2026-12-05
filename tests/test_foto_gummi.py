@@ -6,7 +6,7 @@ exec(open(__import__("os").path.join(__import__("os").path.dirname(__import__("o
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=mk(b); setup(pg)
     pg.get_by_role("button", name="+ Bericht für heute").click(); pg.wait_for_timeout(800)
-    pg.locator("summary:has-text('Fotos')").click(); pg.wait_for_timeout(200)
+    pg.get_by_role("tab", name="Abschluss").click(); pg.wait_for_timeout(200); pg.locator("summary:has-text('Fotos')").click(); pg.wait_for_timeout(200)
     pg.locator("input[type=file]").first.set_input_files("/tmp/p.jpg"); pg.wait_for_timeout(2500)
     check("Neues Foto: erscheint durch Wisch-Maske (reveal)", pg.locator(".photos .photo img.reveal").count() == 1, pg.locator(".photos .photo img.reveal").count())
     pg.locator(".photo img").first.click(); pg.wait_for_selector(".fs.photo"); check("Foto öffnen: Animation läuft am Bild", pg.evaluate("document.querySelector('.fs.photo img').getAnimations().length") > 0); pg.wait_for_timeout(500)

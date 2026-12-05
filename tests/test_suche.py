@@ -11,18 +11,21 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="+ Bericht für heute").click(); pg.wait_for_timeout(1100)
     # Karten: neuer Bericht = alle leer = alle zu
     check("Leerer Bericht: alle Karten zu", pg.evaluate("[...document.querySelectorAll('details.sec')].every(d => !d.open)"))
+    check("Reiter: nur 'Tag' sichtbar mit 3 Karten", pg.evaluate("[...document.querySelectorAll('details.sec')].filter(d => !d.hidden).length") == 3 and pg.locator("[role=tab]").count() == 4)
     # Daten setzen und neu betreten
     pg.evaluate("""() => { const r = S.reports[0]; r.leistungen = [{id:'a1', text:'Messungen nach DIN VDE 0105-100 durchgeführt'},{id:'a2', text:'DIN'},{id:'a3', text:'Kabel nach DIN verlegt'}]; r.besonderes = 'Stromausfall um 10 Uhr'; r.date = '2026-12-04'; saveR(r); }""")
     pg.evaluate("go('project')"); pg.wait_for_timeout(700)
     pg.evaluate("go('report', nav.pid, S.reports[0].id)"); pg.wait_for_timeout(900)
+    pg.get_by_role("tab", name="Arbeit").click(); pg.wait_for_timeout(200)
     st = pg.evaluate("Object.fromEntries([...document.querySelectorAll('details.sec')].map(d => [d.querySelector('summary').textContent.slice(0,12), d.open]))")
     check("Karten mit Inhalt offen (Leistungen, Anmerkungen)", any(v for k, v in st.items() if k.startswith("Ausgeführte")) and any(v for k, v in st.items() if k.startswith("Anmerkung")), st)
     check("Leere Karten zu (Personal, Geräte, Material)", not any(v for k, v in st.items() if k.startswith(("Personal", "Geräte", "Material"))), st)
     # leere Karte öffnen, verlassen, wieder rein -> zu
-    pg.locator("details.sec", has_text="Personal").first.locator("summary").click(); pg.wait_for_timeout(500)
+    pg.get_by_role("tab", name="Tag").click(); pg.wait_for_timeout(200); pg.locator("details.sec", has_text="Personal").first.locator("summary").click(); pg.wait_for_timeout(500)
     pg.evaluate("go('project')"); pg.wait_for_timeout(600); pg.evaluate("go('report', nav.pid, S.reports[0].id)"); pg.wait_for_timeout(800)
     check("Leer geöffnete Karte nach Verlassen wieder zu", pg.locator("details.sec", has_text="Personal").first.evaluate("e => !e.open"))
     # Auswahlliste: scrollbar, zeigt alle Treffer
+    pg.get_by_role("tab", name="Arbeit").click(); pg.wait_for_timeout(300)
     pg.locator("input.pickbtn").first.click(); pg.wait_for_timeout(500)
     pg.locator(".modal input[type=search]").fill("DIN"); pg.wait_for_timeout(300)
     n = pg.locator(".picklist .list-item").count(); sc = pg.locator(".picklist").evaluate("e => [e.scrollHeight, e.clientHeight, getComputedStyle(e).overflowY]")

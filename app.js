@@ -14,13 +14,15 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.11.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.12.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
 
 /* ---------- 1. Hilfsfunktionen ---------- */
 const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+const RTABS = [["tag", "Tag"], ["arbeit", "Arbeit"], ["notizen", "Notizen"], ["abschluss", "Abschluss"]]; // Hick: 4 statt 12 Auswahlen
+const RTAB_OF = { wetter: "tag", personal: "tag", geraete: "tag", leistungen: "arbeit", lieferungen: "arbeit", zaehler: "arbeit", pruef: "arbeit", besonderes: "notizen", anordnungen: "notizen", maengel: "notizen", fotos: "abschluss", sign: "abschluss" };
 const NOHIDE = ["personal", "leistungen", "sign"]; // diese Abschnitte lassen sich nicht ausblenden
 const maengelOf = r => (r.maengel || []).filter(m => m.text && m.text.trim()), openCount = r => maengelOf(r).filter(m => m.status !== "erledigt").length;
 const fixPhotoIds = r => (r.maengel || []).flatMap(m => (m.fix && m.fix.fotos) || []);
@@ -295,7 +297,7 @@ function viewLock() {
 }
 
 /* ---------- 4. Navigation ---------- */
-const nav = { view: "home", pid: null, rid: null, tab: "berichte", q: "", gq: "", month: todayISO().slice(0, 7) };
+const nav = { rtab: "tag", sub: null, view: "home", pid: null, rid: null, tab: "berichte", q: "", gq: "", month: todayISO().slice(0, 7) };
 function go(view, pid, rid, mode) {
   const r0 = nav.view === "report" && S.reports.find(x => x.id === nav.rid);
   if (r0 && !r0.locked && nav.mode !== "maengel" && !(view === "report" && rid === nav.rid)) { const n = emptyRows(r0).length;
@@ -305,7 +307,11 @@ function go(view, pid, rid, mode) {
 const NAVDEPTH = { home: 0, project: 1, maengel: 1, settings: 1, privacy: 2, report: 2 };
 const retKey = {}; let shrinkKey = null, shrinkSnap = null; // retKey: welche Karte hat die Seite geöffnet. Beim Zurück-Pfeil schrumpft die Seite wieder in genau diese Karte.
 let enterDir = 0, growRect = null; // +1 = tiefer hinein (von rechts), -1 = zurück (von links), 0 = ohne Bewegung
-function go2(view, pid, rid, mode) { if (view !== "report" || rid !== S.openFor) S.openFor = null; enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); growRect = null; if (enterDir > 0) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li && !li.closest(".modal")) { growRect = li.getBoundingClientRect(); if (li.dataset.key) retKey[view] = li.dataset.key; } } shrinkKey = enterDir < 0 && !G ? retKey[nav.view] || null : null; nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); runShrink(); }
+function setSub(sub) { // Unterseite der Einstellungen: hinein wächst aus dem Menüpunkt, zurück schrumpft in ihn
+  const was = nav.sub; enterDir = G ? 0 : (sub ? 1 : -1); growRect = null; shrinkKey = null;
+  if (sub) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li) growRect = li.getBoundingClientRect(); } else if (!G && was) shrinkKey = "s" + was;
+  nav.sub = sub; render(false); window.scrollTo(0, 0); runShrink(); }
+function go2(view, pid, rid, mode) { if (view !== "privacy" && !(view === "settings" && nav.view === "privacy")) nav.sub = null; if (view !== "report" || rid !== S.openFor) S.openFor = null; enterDir = G ? 0 : Math.sign((NAVDEPTH[view] || 0) - (NAVDEPTH[nav.view] || 0)); growRect = null; if (enterDir > 0) { const t = tapEl(), li = t && t.closest && t.closest(".list-item"); if (li && !li.closest(".modal")) { growRect = li.getBoundingClientRect(); if (li.dataset.key) retKey[view] = li.dataset.key; } } shrinkKey = enterDir < 0 && !G ? retKey[nav.view] || null : null; nav.mode = mode || null; nav.view = view; if (pid !== undefined) nav.pid = pid; if (rid !== undefined) nav.rid = rid; render(false); window.scrollTo(0, 0); runShrink(); }
 let renderToken = 0;
 async function render(keepScroll = true) {
   const t = ++renderToken, y = window.scrollY;
@@ -357,8 +363,7 @@ function viewHome() {
   const all = openDefects();
   root.append(h("div", { class: "stats" }, h("div", { class: "stat" }, h("b", {}, String(S.projects.length)), "Baustellen"), h("div", { class: "stat" }, h("b", {}, String(S.reports.length)), "Berichte"),
     h("button", { class: "stat", style: "text-align:left;font:inherit;color:inherit;min-height:0", "aria-label": all.length + " offene Mängel anzeigen", onclick: () => go("maengel") }, h("b", { style: all.length ? "color:var(--warn)" : "" }, String(all.length)), "offene Mängel ›")));
-  const d = daysSince(S.settings.lastBackup);
-  if (S.reports.length && (d == null || d > 14)) root.append(h("div", { class: "notice alert" }, d == null ? "Du hast noch keine Sicherung gemacht. Die Daten liegen nur auf diesem Gerät." : "Die letzte Sicherung ist " + d + " Tage alt.", h("div", { style: "margin-top:8px" }, h("button", { class: "small primary", onclick: exportBackup }, "Jetzt sichern"))));
+  const nc = newsCard(); if (nc) root.append(nc);
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (!standalone && !S.settings.hideInstall) root.append(h("div", { class: "notice" }, "Tipp: Installiere die App auf dem Startbildschirm, dann läuft sie wie eine normale App ohne Netz. iPhone: Teilen, „Zum Home-Bildschirm“. Android: Browser-Menü, „App installieren“.",
     h("div", { style: "margin-top:8px;display:flex;gap:8px;flex-wrap:wrap" }, S.installEvt ? h("button", { class: "small primary", onclick: () => S.installEvt.prompt() }, "App installieren") : null, h("button", { class: "small", onclick: () => { S.settings.hideInstall = true; saveSettings(); render(); } }, "Hinweis ausblenden"))));
@@ -595,9 +600,9 @@ async function viewReport() {
       wetter: !!(w.cond || w.tmin || w.tmax || w.wind), personal: r.personal.some(x => x.name), geraete: r.geraete.some(x => x.name), leistungen: leistungenList(r).length > 0,
       lieferungen: r.lieferungen.some(x => x.text), zaehler: r.zaehler.some(x => x.nr || x.stand || x.typ), pruef: (pr.rows || []).length > 0, besonderes: !!(r.besonderes || "").trim(),
       anordnungen: !!(r.anordnungen || "").trim(), maengel: maengelOf(r).length > 0, fotos: r.fotos.length > 0, sign: !!(r.signBL || r.signAG) };
-    S.open = has; S.openFor = r.id; }
+    S.open = has; S.openFor = r.id; nav.rtab = "tag"; }
   const EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>', EYE_OFF = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
-  const sec = (key, title, badge, body, warn) => { r.hidden = r.hidden || {}; const canHide = !NOHIDE.includes(key), eye = h("button", { class: "eye", type: "button" }), det = h("details", { class: "sec" + (r.hidden[key] ? " off" : ""), open: S.open[key] ? true : null, ontoggle: e => { S.open[key] = e.target.open; } });
+  const sec = (key, title, badge, body, warn) => { r.hidden = r.hidden || {}; const canHide = !NOHIDE.includes(key), eye = h("button", { class: "eye", type: "button" }), det = h("details", { class: "sec" + (r.hidden[key] ? " off" : ""), "data-tab": RTAB_OF[key], hidden: RTAB_OF[key] !== nav.rtab ? true : null, open: S.open[key] ? true : null, ontoggle: e => { S.open[key] = e.target.open; } });
     const paint = anim => { setIcon(eye, r.hidden[key] ? EYE_OFF : EYE, anim === true); eye.setAttribute("aria-label", r.hidden[key] ? "Im Bericht einblenden" : "Im abgeschlossenen Bericht ausblenden"); det.classList.toggle("off", !!r.hidden[key]); };
     eye.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); r.hidden[key] = !r.hidden[key]; saveR(r); paint(true); toast(r.hidden[key] ? "„" + title + "“ wird im Bericht und PDF nicht angezeigt" : "„" + title + "“ wird wieder angezeigt", "hint"); }); paint();
     det.append(h("summary", {}, h("span", { class: "st" }, title), badge != null && badge !== "" ? h("span", { class: "badge" + (warn ? " warn" : "") }, String(badge)) : null, canHide ? eye : null), h("div", { class: "body" }, body)); 
@@ -617,6 +622,9 @@ async function viewReport() {
   const add = (arr, tmpl, label) => h("button", { class: "small", onclick: () => { arr.push({ ...tmpl, id: uid() }); saveR(r); render(); } }, label);
   const empty = (arr, t) => arr.length ? null : h("div", { class: "empty" }, t), fld = (lab, el, cls) => h("div", { class: cls || "grow" }, h("label", {}, lab), el);
   root.append(topbar(fmtDate(r.date), () => nav.from === "maengel" ? go("maengel") : nav.from === "home" ? go("home") : go("project", p.id)), h("p", { class: "muted", style: "margin:8px 0 0" }, p.name));
+  const rtabs = h("div", { class: "chips", role: "tablist", style: "margin:12px 0 8px" });
+  RTABS.forEach(([k, l]) => rtabs.append(h("button", { role: "tab", "aria-selected": nav.rtab === k ? "true" : "false", class: "small" + (nav.rtab === k ? " active" : ""), onclick: () => { nav.rtab = k; render(false); window.scrollTo(0, 0); } }, l)));
+  root.append(rtabs);
   if (S.settings.diktat && SR) { const segs = []; root.append(h("div", { style: "margin:12px 0" }, dictate(t => segs.push(t), () => { if (segs.length) diktatReview(r, p, segs.splice(0).join(". ")); }, "Ganzen Bericht diktieren", "primary"))); }
 
   const wchips = h("div", { class: "chips pick", role: "radiogroup", "aria-label": "Wetter" });
@@ -704,8 +712,8 @@ function viewReport2(r, p, root, u) {
 
   root.append(sec("sign", "Unterschriften", r.signBL ? "unterschrieben" : "", h("div", {}, sigField(r, "signBL", "Obermonteur"))));
   root.append(h("div", { class: "bar" }, h("div", { class: "in" }, h("button", { onclick: e => pdfReport(r, p, e.currentTarget) }, "PDF"),
-    h("button", { class: "primary", onclick: async () => { if (!r.signBL) { S.open.sign = true; render(); return toast("Bitte zuerst als Obermonteur unterschreiben", "hint"); } if (await ask("Bericht abschließen? Danach sind keine Änderungen mehr möglich, bis du die Bearbeitung wieder aktivierst.", "Abschließen", false)) { cleanEmpty(r); r.locked = true; r.lockedAt = new Date().toISOString(); saveR(r); render(); toast("Bericht abgeschlossen", true); } } }, "Abschließen"),
-    h("button", { class: "danger", "aria-label": "Bericht löschen", onclick: async () => { if (await ask("Diesen Bericht mit allen Fotos endgültig löschen?")) { await deleteReport(r); go("project", p.id); } } }, "Löschen"))));
+    h("button", { class: "primary", onclick: async () => { if (!r.signBL) { S.open.sign = true; nav.rtab = RTAB_OF.sign; render(); return toast("Bitte zuerst als Obermonteur unterschreiben", "hint"); } if (await ask("Bericht abschließen? Danach sind keine Änderungen mehr möglich, bis du die Bearbeitung wieder aktivierst.", "Abschließen", false)) { cleanEmpty(r); r.locked = true; r.lockedAt = new Date().toISOString(); saveR(r); render(); toast("Bericht abgeschlossen", true); } } }, "Abschließen"),
+    h("button", { class: "more", "aria-label": "Weitere Aktionen", onclick: () => { let m; m = modal([h("h2", { style: "margin-bottom:10px" }, "Weitere Aktionen"), h("button", { class: "danger", style: "width:100%", onclick: async () => { m.remove(); if (await ask("Diesen Bericht mit allen Fotos endgültig löschen?")) { await deleteReport(r); go("project", p.id); } } }, "Bericht löschen"), h("div", { class: "acts" }, h("button", { onclick: () => m.remove() }, "Abbrechen"))]); } }, "⋯"))));
   return root;
 }
 function viewDocument(r, p, root, mm) { // abgeschlossener Bericht: sieht aus wie ein Dokument. mm = geöffnet aus dem Mängel-Tab
@@ -774,7 +782,7 @@ async function addPhotos(r, files, btn) {
   if (!files.length) return; const bz = busyOn(btn, "Foto 1 von " + files.length + " …"); let ok = 0, i = 0;
   for (const f of files) { bz.set("Foto " + (++i) + " von " + files.length + " …"); await nextPaint(); try { const blob = await shrink(f, 1600, 0.82), id = "f" + uid(); await DB.put("photos", { id, blob }); NEWPH.add(id); r.fotos.push({ id, note: "", tag: "Fortschritt", time: new Date().toISOString() }); ok++; }
     catch (e) { toast("Foto konnte nicht gespeichert werden: " + (e.message || e.name), "warn"); } }
-  saveR(r); await flush(); bz.off(); S.open.fotos = true; render(); if (files.length > 1 && ok === files.length) toast(ok + " Fotos gespeichert", true);
+  saveR(r); await flush(); bz.off(); S.open.fotos = true; nav.rtab = RTAB_OF.fotos; render(); if (files.length > 1 && ok === files.length) toast(ok + " Fotos gespeichert", true);
 }
 async function annotate(f, r) {
   const rec = await DB.get("photos", f.id); if (!rec) return; const bmp = await createImageBitmap(rec.blob);
@@ -1222,14 +1230,14 @@ function parseDiktat(raw, r, p) {
 function applyDiktat(r, p, list) {
   let n = 0; const fm = projNames(p.id).firm;
   list.filter(e => e.on).forEach(e => { n++;
-    if (e.cat === "personal") { if (e.text.trim() && !r.personal.some(x => (x.name || "").trim().toLowerCase() === e.text.trim().toLowerCase())) { r.personal.push({ id: uid(), name: e.text.trim(), std: e.std || "8" }); S.open.personal = true; } }
-    else if (e.cat === "taet") { const f = r.leistungen.find(x => !x.text); if (f) f.text = e.text; else r.leistungen.push({ id: uid(), text: e.text }); S.open.leistungen = true; }
-    else if (e.cat === "geraet") { if (!r.geraete.some(x => x.name === e.text)) r.geraete.push({ id: uid(), name: e.text, std: "" }); S.open.geraete = true; }
-    else if (e.cat === "material") { r.lieferungen.push({ id: uid(), text: e.text, menge: e.menge || "", einheit: e.einheit || "Stk.", nr: "" }); S.open.lieferungen = true; }
-    else if (e.cat === "anmerkung") { r.besonderes = (r.besonderes ? r.besonderes + "\n" : "") + e.text; S.open.besonderes = true; }
-    else if (e.cat === "anordnung") { r.anordnungen = (r.anordnungen ? r.anordnungen + "\n" : "") + e.text; S.open.anordnungen = true; }
-    else if (e.cat === "mangel") { r.maengel.push({ id: uid(), text: e.text, verantw: "", frist: "", status: "offen" }); S.open.maengel = true; }
-    else if (e.cat === "messgeraet") { if (e.text.trim()) { r.pruef.geraet = e.text.trim(); if (!S.settings.messgeraete.includes(r.pruef.geraet)) { S.settings.messgeraete.push(r.pruef.geraet); saveSettings(); } S.open.pruef = true; } }
+    if (e.cat === "personal") { if (e.text.trim() && !r.personal.some(x => (x.name || "").trim().toLowerCase() === e.text.trim().toLowerCase())) { r.personal.push({ id: uid(), name: e.text.trim(), std: e.std || "8" }); S.open.personal = true; nav.rtab = RTAB_OF.personal; } }
+    else if (e.cat === "taet") { const f = r.leistungen.find(x => !x.text); if (f) f.text = e.text; else r.leistungen.push({ id: uid(), text: e.text }); S.open.leistungen = true; nav.rtab = RTAB_OF.leistungen; }
+    else if (e.cat === "geraet") { if (!r.geraete.some(x => x.name === e.text)) r.geraete.push({ id: uid(), name: e.text, std: "" }); S.open.geraete = true; nav.rtab = RTAB_OF.geraete; }
+    else if (e.cat === "material") { r.lieferungen.push({ id: uid(), text: e.text, menge: e.menge || "", einheit: e.einheit || "Stk.", nr: "" }); S.open.lieferungen = true; nav.rtab = RTAB_OF.lieferungen; }
+    else if (e.cat === "anmerkung") { r.besonderes = (r.besonderes ? r.besonderes + "\n" : "") + e.text; S.open.besonderes = true; nav.rtab = RTAB_OF.besonderes; }
+    else if (e.cat === "anordnung") { r.anordnungen = (r.anordnungen ? r.anordnungen + "\n" : "") + e.text; S.open.anordnungen = true; nav.rtab = RTAB_OF.anordnungen; }
+    else if (e.cat === "mangel") { r.maengel.push({ id: uid(), text: e.text, verantw: "", frist: "", status: "offen" }); S.open.maengel = true; nav.rtab = RTAB_OF.maengel; }
+    else if (e.cat === "messgeraet") { if (e.text.trim()) { r.pruef.geraet = e.text.trim(); if (!S.settings.messgeraete.includes(r.pruef.geraet)) { S.settings.messgeraete.push(r.pruef.geraet); saveSettings(); } S.open.pruef = true; nav.rtab = RTAB_OF.pruef; } }
     else if (e.cat === "wetter") { if (e.cond) r.weather.cond = e.cond; if (e.tmax) r.weather.tmax = e.tmax; }
     else if (e.cat === "zeit") { r.von = e.von; r.bis = e.bis; } });
   saveR(r); return n;
@@ -1292,6 +1300,7 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 let G = null; // die laufende Wischbewegung
 function swPreview() { // die Seite, auf die "zurück" führt (nur anzeigen, nichts wird geändert)
   try { const v = nav.view; if (S.locked) return null;
+    if (v === "settings" && nav.sub) { const t = nav.sub; nav.sub = null; try { return viewSettings(); } finally { nav.sub = t; } }
     if (v === "project" || v === "maengel" || v === "settings") return viewHome();
     if (v === "privacy") return viewSettings();
     if (v === "report") return nav.from === "maengel" ? viewMaengelAll() : nav.from === "home" ? viewHome() : (proj(nav.pid) ? viewProject() : null);
@@ -1314,6 +1323,7 @@ async function manualUpdateCheck() { // Herunterziehen auf der Startseite: genau
   const st = await checkUpdate();
   if (st === "none") toast("Du hast die neueste Version (" + VERSION + ")", true);
   else if (st === "error") toast("Update-Suche nicht möglich. Bitte Netz prüfen.", "warn");
+  else if (st === "new" && nav.view === "home" && !S.locked && !document.querySelector(".modal,.fs")) { await new Promise(r => setTimeout(r, 400)); if (!(document.querySelector(".news") || {}).textContent?.includes("Neue Version")) render(); }
 }
 const swBackBtn = () => document.querySelector("header.top button.back[aria-label=\"Zurück\"]"); // nur der Zurück-Pfeil (das Zahnrad hat dieselbe Klasse)
 const swBlocked = t => document.querySelector(".fs,.modal") || S.locked || (t && t.closest && t.closest("canvas,textarea,.noswipe"));
@@ -1372,48 +1382,63 @@ async function applyUpdate(version) {
   for (const k of await caches.keys()) if (k.startsWith(CFG.cachePrefix) && k !== name && k !== META_CACHE) await caches.delete(k);
   location.reload();
 }
+const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.12.0": ["Bericht hat 4 Reiter: Tag, Arbeit, Notizen, Abschluss", "Einstellungen in 4 Bereiche aufgeteilt", "Bericht löschen steht hinter dem ⋯-Knopf", "Neue Karte „Neuigkeiten“ auf der Startseite"] };
+async function doUpdate(btn, info) { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";
+  try { await applyUpdate(S.update); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; info.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; info.classList.add("bad"); } }
+function newsCard() { // alles, was Aufmerksamkeit braucht, an einer Stelle: Update, fehlende Sicherung, was neu ist
+  const items = [], row = (...c) => h("div", { class: "nitem" }, ...c);
+  if (S.update) { const t = h("div", {}, h("b", {}, "Neue Version " + S.update + " verfügbar")), b = h("button", { class: "small primary" }, "Jetzt aktualisieren"); b.addEventListener("click", () => doUpdate(b, t)); items.push(row(t, b)); }
+  const d = daysSince(S.settings.lastBackup);
+  if (S.reports.length && (d == null || d > 14)) items.push(row(h("div", {}, h("b", {}, d == null ? "Noch keine Sicherung" : "Letzte Sicherung ist " + d + " Tage alt"), h("div", { class: "muted" }, "Die Daten liegen nur auf diesem Gerät.")), h("button", { class: "small primary", onclick: exportBackup }, "Jetzt sichern")));
+  const sv = S.settings.seenVersion; if (sv && sv !== VERSION && CHANGES[VERSION]) items.push(row(h("div", {}, h("b", {}, "Neu in Version " + VERSION), h("ul", { class: "newsl" }, ...CHANGES[VERSION].map(x => h("li", {}, x)))), h("button", { class: "small", onclick: () => { S.settings.seenVersion = VERSION; saveSettings(); render(); } }, "Verstanden")));
+  return items.length ? h("section", { class: "card news", "aria-label": "Neuigkeiten" }, h("h2", { style: "margin-bottom:6px" }, "Neuigkeiten"), ...items) : null;
+}
 async function checkUpdate() { // eine Abfrage von version.json (beim Start und beim Herunterziehen). Es werden keine Daten gesendet. Gibt "new", "none" oder "error" zurück
   try { const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (!res.ok) return "error"; const j = await res.json(); const vn = s => String(s).split(".").map(Number);
     const a = vn(j.version), b = vn(VERSION); if (!(a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))))) return "none";
-    if (document.querySelector(".toast.upd")) return "new"; // Hinweis steht schon da
-    const t = h("div", { class: "toast upd", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap", role: "status" }, "Neue Version " + j.version + " verfügbar.");
-    const btn = h("button", { class: "small", onclick: async () => { if (btn.disabled) return; btn.disabled = true; btn.textContent = "Lade …";
-      try { await applyUpdate(j.version); } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; t.firstChild.textContent = "Update nicht möglich (Netz?). Die App bleibt auf Version " + VERSION + "."; if (!t.classList.contains("warn")) { t.classList.add("warn"); t.prepend(checkIcon("bad")); } } } }, "Jetzt aktualisieren");
-    t.append(btn); document.body.append(t); return "new"; } catch (e) { return "error"; }
+    S.update = j.version; if (nav.view === "home" && !S.locked && !G && !document.querySelector(".modal,.fs")) render(); // Hinweis steht dann in der Karte „Neuigkeiten“
+    return "new"; } catch (e) { return "error"; }
 }
 
 /* ---------- 5d. Einstellungen und Datenschutz ---------- */
 function viewSettings() {
-  const root = h("div"), s = S.settings; root.append(topbar("Einstellungen", () => go("home")));
+  const root = h("div"), s = S.settings, grp = { ich: h("div"), listen: h("div"), sicher: h("div"), daten: h("div") };
   const card = (t, ...c) => h("section", { class: "card" }, h("h2", { style: "margin-bottom:10px" }, t), ...c);
   const nm = h("input", { id: "s-name", value: s.name, placeholder: "Dein Name" }), fi = h("input", { id: "s-firma", value: s.firma, placeholder: "Betrieb" });
   nm.addEventListener("input", () => { s.name = nm.value; saveSettings(); }); fi.addEventListener("input", () => { s.firma = fi.value; saveSettings(); });
   const logoIn = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: async e => { const f = e.target.files[0]; if (!f) return; try { s.logo = await blobToData(await shrink(f, 400, 0.9, "image/png")); saveSettings(); await flush(); render(); } catch (x) { toast(x.message); } } });
-  root.append(card("Du und dein Betrieb", h("p", { class: "muted" }, "Erscheint im Bericht und als Standard bei neuen Baustellen."), h("label", { for: "s-name" }, "Name"), nm, h("div", { style: "height:8px" }), h("label", { for: "s-firma" }, "Firma"), fi,
+  grp.ich.append(card("Du und dein Betrieb", h("p", { class: "muted" }, "Erscheint im Bericht und als Standard bei neuen Baustellen."), h("label", { for: "s-name" }, "Name"), nm, h("div", { style: "height:8px" }), h("label", { for: "s-firma" }, "Firma"), fi,
     h("div", { style: "margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, s.logo ? h("img", { src: s.logo, alt: "Logo", style: "max-height:44px;background:#fff;border:1px solid var(--line)" }) : null, logoIn, h("button", { class: "small", onclick: () => logoIn.click() }, s.logo ? "Logo ändern" : "Logo hinzufügen"), s.logo ? h("button", { class: "small danger", onclick: () => { s.logo = ""; saveSettings(); flush().then(() => render()); } }, "Logo entfernen") : null)));
   const listCard = (title, info, key, ph) => { const ta = h("textarea", { "aria-label": title, placeholder: ph }); ta.value = (s[key] || []).join("\n"); ta.addEventListener("input", () => { s[key] = ta.value.split("\n").map(x => x.trim()).filter(Boolean); saveSettings(); }); return card(title, h("p", { class: "muted" }, info), ta); };
-  root.append(listCard("Meine Tätigkeiten", "Zusätzlich zur Standardliste für Elektriker. Neue Tätigkeiten im Bericht landen automatisch hier. Eine Zeile pro Tätigkeit.", "eigeneTaetigkeiten", "z. B. Zähler gesetzt"), listCard("Meine Messgeräte", "Eine Zeile pro Gerät. Das erste ist die Vorauswahl im Messprotokoll.", "messgeraete", "HT Combi G3"), listCard("FI-Arten", "Auswahl im Messprotokoll. Eine Zeile pro Eintrag.", "fiArt", "RCCB"), listCard("FI-Typen", "Auswahl im Messprotokoll. Eine Zeile pro Eintrag.", "fiTyp", "A"), listCard("LS-Charakteristiken", "Auswahl im Messprotokoll. Eine Zeile pro Eintrag.", "lsChar", "B"));
+  grp.listen.append(listCard("Meine Tätigkeiten", "Zusätzlich zur Standardliste für Elektriker. Neue Tätigkeiten im Bericht landen automatisch hier. Eine Zeile pro Tätigkeit.", "eigeneTaetigkeiten", "z. B. Zähler gesetzt"), listCard("Meine Messgeräte", "Eine Zeile pro Gerät. Das erste ist die Vorauswahl im Messprotokoll.", "messgeraete", "HT Combi G3"), listCard("FI-Arten", "Auswahl im Messprotokoll. Eine Zeile pro Eintrag.", "fiArt", "RCCB"), listCard("FI-Typen", "Auswahl im Messprotokoll. Eine Zeile pro Eintrag.", "fiTyp", "A"), listCard("LS-Charakteristiken", "Auswahl im Messprotokoll. Eine Zeile pro Eintrag.", "lsChar", "B"));
   const th = h("select", { id: "s-th", "aria-label": "Darstellung" }, h("option", { value: "auto" }, "Wie das Handy"), h("option", { value: "light" }, "Hell"), h("option", { value: "dark" }, "Dunkel")); th.value = s.theme; th.addEventListener("change", () => { s.theme = th.value; saveSettings(); applyTheme(); });
-  root.append(card("Darstellung", th));
+  grp.ich.append(card("Darstellung", th));
   const opt = (key, label, info, why) => { const cb = h("input", { type: "checkbox", id: "o-" + key, checked: s[key] ? true : null }); cb.addEventListener("change", async () => { if (cb.checked) { await inform(label, why); } s[key] = cb.checked; saveSettings(); await flush(); });
     return h("div", { style: "margin:10px 0" }, h("label", { for: "o-" + key, style: "display:flex;gap:10px;align-items:flex-start;text-transform:none;font-size:15px;color:var(--ink);letter-spacing:0" }, cb, h("span", {}, h("b", {}, label), h("br"), h("span", { class: "muted", style: "font-weight:400" }, info)))); };
-  root.append(card("Freiwillige Online-Funktionen", h("p", { class: "muted" }, "Standardmäßig aus. Ohne diese Haken verlässt nichts dein Gerät."),
+  grp.sicher.append(card("Freiwillige Online-Funktionen", h("p", { class: "muted" }, "Standardmäßig aus. Ohne diese Haken verlässt nichts dein Gerät."),
     opt("wetter", "Wetter online abrufen", "Schickt bei jedem Abruf deinen auf etwa 1 km gerundeten Standort an api.brightsky.dev (DWD-Daten).", ["Beim Abruf werden gerundete Koordinaten und das Datum an api.brightsky.dev (DWD-Daten) gesendet. Der Dienst sieht dabei technisch auch deine IP-Adresse. Es gibt kein Konto und keinen Schlüssel. Du wirst vor jedem Abruf noch einmal gefragt."]),
     opt("diktat", "Diktieren", SR ? "Sprache wird zu Text. Das macht dein Browser, nicht diese App." : "Dein Browser unterstützt das Diktieren nicht.", ["Das Diktieren übernimmt dein Browser oder Betriebssystem. Je nach Hersteller wird die Aufnahme dafür an dessen Server geschickt (zum Beispiel Apple oder Google). Diese App selbst speichert oder sendet keine Sprache. Diktiere keine Namen oder sensiblen Angaben, wenn du das nicht möchtest."])));
   const lockSel = h("select", { "aria-label": "Sperren nach", onchange: e => { s.lockMin = Number(e.target.value); saveSettings(); } }, ...[1, 2, 5, 10, 15, 30].map(n => h("option", { value: String(n), selected: (s.lockMin || 1) === n ? "selected" : null }, n === 1 ? "1 Minute" : n + " Minuten")));
   const bioBox = h("div"); if (s.pin) bioAvail().then(ok => { if (!ok) return; bioBox.append(s.faceId ? h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("span", {}, "Face ID ist an"), h("button", { class: "small", onclick: async () => { S.settings.faceId = null; saveSettings(); await flush(); render(); } }, "Ausschalten")) : h("button", { onclick: bioEnable }, "Mit Face ID entsperren einrichten")); });
-  root.append(card("App-Sperre", h("p", { class: "muted" }, "Fragt beim Öffnen nach der PIN oder Face ID. Sie sperrt auch, wenn du eine Weile nichts bedienst oder die App eine Weile verlassen hast. Kurzes Verlassen sperrt nicht. Das schützt vor neugierigen Blicken. Die Daten werden dadurch nicht verschlüsselt. Dafür sorgt die Sperre deines Handys."),
+  grp.sicher.append(card("App-Sperre", h("p", { class: "muted" }, "Fragt beim Öffnen nach der PIN oder Face ID. Sie sperrt auch, wenn du eine Weile nichts bedienst oder die App eine Weile verlassen hast. Kurzes Verlassen sperrt nicht. Das schützt vor neugierigen Blicken. Die Daten werden dadurch nicht verschlüsselt. Dafür sorgt die Sperre deines Handys."),
     s.pin ? h("div", {}, h("label", {}, "Sperren nach"), lockSel, h("div", { style: "height:10px" }), bioBox, h("div", { style: "height:10px" }), h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { onclick: newRecoveryWithPin }, s.rec ? "Neuen Wiederherstellungscode erstellen" : "Wiederherstellungscode erstellen"), h("button", { onclick: removePin }, "App-Sperre ausschalten")), s.rec ? null : h("p", { class: "notice alert", style: "margin-top:10px" }, "Für diese Sperre gibt es noch keinen Wiederherstellungscode. Ohne Code bleibt bei vergessener PIN nur das Löschen aller Daten.")) : h("button", { class: "primary", onclick: setPin }, "App-Sperre einrichten")));
   const imp = h("input", { type: "file", accept: ".zip,.json,application/zip,application/json", style: "display:none", onchange: e => { const f = e.target.files[0]; if (f) importBackup(f); e.target.value = ""; } }); const dd = daysSince(s.lastBackup);
-  root.append(card("Sicherung", h("p", { class: "muted" }, "Deine Daten liegen nur auf diesem Gerät. Geht das Handy verloren oder wird der Browser-Speicher gelöscht, sind sie weg. Sichere regelmäßig und lege die Datei an einem sicheren Ort ab." + (dd != null ? " Letzte Sicherung: vor " + dd + " Tagen." : " Noch nie gesichert.")),
+  grp.daten.append(card("Sicherung", h("p", { class: "muted" }, "Deine Daten liegen nur auf diesem Gerät. Geht das Handy verloren oder wird der Browser-Speicher gelöscht, sind sie weg. Sichere regelmäßig und lege die Datei an einem sicheren Ort ab." + (dd != null ? " Letzte Sicherung: vor " + dd + " Tagen." : " Noch nie gesichert.")),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "primary", onclick: exportBackup }, "Sicherung erstellen"), imp, h("button", { onclick: () => imp.click() }, "Sicherung einlesen"))));
   const mem = h("p", { class: "muted" }, "Speicher wird geprüft …");
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const per = navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(false); per.then(pv => { mem.textContent = "Belegt: " + (e.usage / 1048576).toFixed(1) + " MB von etwa " + Math.round(e.quota / 1048576) + " MB. Dauerhafter Speicher: " + (pv ? "ja" : "nein, der Browser kann bei Platzmangel aufräumen. Eine Sicherung ist daher wichtig.") }); });
-  root.append(card("Speicher", mem), card("Datenschutz und Hilfe", h("button", { onclick: () => go("privacy") }, "Datenschutz-Hinweise lesen")),
+  grp.daten.append(card("Speicher", mem), card("Datenschutz und Hilfe", h("button", { onclick: () => go("privacy") }, "Datenschutz-Hinweise lesen")),
     card("Alle Daten löschen", h("p", { class: "muted" }, "Entfernt alle Baustellen, Berichte, Fotos und Einstellungen von diesem Gerät. Das kann nicht rückgängig gemacht werden."), h("button", { class: "danger", onclick: async () => {
       if (!(await ask("Wirklich ALLE Daten auf diesem Gerät löschen?", "Weiter"))) return; if (!(await ask("Letzte Rückfrage: Alles löschen? Hast du eine Sicherung?", "Alles löschen"))) return;
-      await wipeAll(); toast("Alle Daten gelöscht"); go("home"); } }, "Alle Daten löschen")),
-    h("p", { class: "muted", style: "font-size:13px" }, "Version " + VERSION + (CFG.basis ? " (Basis Live " + CFG.basis + ")" : "")));
+      await wipeAll(); toast("Alle Daten gelöscht"); go("home"); } }, "Alle Daten löschen")));
+  // Hick: Hauptmenü mit 4 Punkten, jeder öffnet eine Unterseite
+  const SUBS = [["ich", "Ich und Firma", "Name, Firma, Logo, Darstellung"], ["listen", "Listen", "Tätigkeiten, Messgeräte, FI-Arten, FI-Typen, LS"], ["sicher", "Sicherheit", "App-Sperre, Online-Funktionen"], ["daten", "Daten", "Sicherung, Speicher, Datenschutz, Löschen"]];
+  const cur = SUBS.find(x => x[0] === nav.sub);
+  if (cur) { root.append(topbar(cur[1], () => setSub(null)), grp[cur[0]]); return root; }
+  root.append(topbar("Einstellungen", () => go("home")));
+  SUBS.forEach(([k, t, d]) => root.append(h("button", { class: "list-item", "data-key": "s" + k, onclick: () => setSub(k) }, h("span", {}, h("div", { class: "t" }, t), h("div", { class: "muted" }, d)), h("span", { class: "muted" }, "›"))));
+  root.append(h("p", { class: "muted", style: "font-size:13px;margin-top:20px" }, "Version " + VERSION + (CFG.basis ? " (Basis Live " + CFG.basis + ")" : "")));
   return root;
 }
 function viewPrivacy() {
@@ -1442,7 +1467,7 @@ function markDev() { // nur in der Dev-Version: Band oben, Titel, Farbe
 (async function start() {
   markDev();
   try {
-    await DB.open(); await loadAll(); applyTheme(); if (S.settings.pin) S.locked = true;
+    await DB.open(); await loadAll(); applyTheme(); if (S.settings.seenVersion !== VERSION && (!S.settings.seenVersion || !CHANGES[VERSION])) { S.settings.seenVersion = VERSION; saveSettings(); } if (S.settings.pin) S.locked = true;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
     await render(false); seedPin().then(() => setTimeout(checkUpdate, 1000));
   } catch (e) { $app.replaceChildren(h("div", { class: "notice alert" }, "Der Speicher des Browsers ist nicht verfügbar (" + (e && e.message) + "). Im privaten Modus kann die App keine Daten sichern. Öffne sie in einem normalen Browserfenster.")); return; }

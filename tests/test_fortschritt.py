@@ -63,6 +63,7 @@ with sync_playwright() as p:
     before = pg.evaluate("S.reports[0].fotos.length")
     pg.locator("button", has_text="Aus Galerie wählen").click() if False else None
     # Knopf antippen (öffnet die Auswahl) und Dateien setzen
+    pg.get_by_role("tab", name="Abschluss").click(); pg.wait_for_timeout(300); pg.evaluate("document.querySelector('details.sec[data-tab=abschluss]').open = true"); pg.wait_for_timeout(500)
     with pg.expect_file_chooser() as fc: pg.get_by_role("button", name="Aus Galerie wählen").click()
     fc.value.set_files(files)
     pg.wait_for_selector("button.busy", timeout=3000); seen = set()
@@ -88,7 +89,7 @@ with sync_playwright() as p:
 
     # ---------- Sicherung ----------
     def backup(expect_toast):
-        pg.evaluate("go('settings')"); pg.wait_for_timeout(400)
+        pg.evaluate("go('settings'); nav.sub = 'daten'; render(false)"); pg.wait_for_timeout(400)
         pg.get_by_role("button", name="Sicherung erstellen").click()
         pg.fill(".modal:not(.closing) #pt-in", "testpasswort-123456"); pg.locator(".modal:not(.closing)").get_by_role("button", name="Weiter", exact=True).click()
         pg.fill(".modal:not(.closing) #pt-in", "testpasswort-123456"); pg.locator(".modal:not(.closing)").get_by_role("button", name="Sichern", exact=True).click()

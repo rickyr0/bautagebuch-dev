@@ -61,13 +61,13 @@ with sync_playwright() as p:
     pg.unroute("**/version.json*"); pg.wait_for_timeout(1200)
     # 5) Neue Version: Hinweis mit Knopf
     pg.route("**/version.json*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"version":"9.9.9"}')); pg.wait_for_timeout(2500)
-    drag(pg, 200, 300, 200, 560); pg.wait_for_selector(".toast.upd", timeout=6000); pg.wait_for_timeout(1200)
-    check("Neue Version: Update-Hinweis mit Knopf", "9.9.9" in pg.inner_text(".toast.upd") and pg.locator(".toast.upd button").count() == 1)
+    drag(pg, 200, 300, 200, 560); pg.wait_for_selector(".news", timeout=6000); pg.wait_for_timeout(1200)
+    check("Neue Version: Update-Hinweis mit Knopf", "9.9.9" in pg.inner_text(".news") and pg.get_by_role("button", name="Jetzt aktualisieren").count() == 1)
     drag(pg, 200, 300, 200, 560); pg.wait_for_timeout(2500)
-    check("Zweites Herunterziehen erzeugt keinen zweiten Hinweis", pg.locator(".toast.upd").count() == 1)
+    check("Zweites Herunterziehen erzeugt keinen zweiten Hinweis", pg.locator(".news .nitem:has-text('Neue Version')").count() == 1)
     pg.unroute("**/version.json*")
     # 6) Gummiband auf Unterseite (Baustelle): oben ziehen
-    pg.locator(".toast.upd").evaluate("e=>e.remove()")
+    pg.evaluate("S.update = null")
     pg.get_by_text("Wisch").first.click(); pg.wait_for_selector("text=Berichte (0)"); pg.wait_for_timeout(300)
     drag(pg, 200, 300, 200, 480, release=False); pg.wait_for_timeout(60)
     y = float(pg.evaluate("getComputedStyle(document.getElementById('app')).getPropertyValue('--sy')").replace('px', '') or 0)
