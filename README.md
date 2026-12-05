@@ -137,3 +137,8 @@ Die vollständige, gepflegte To-Do-Liste steht im Claude-Projekt „Bautagebuch�
 - Ändert man einen dieser Werte von Hand, verschwindet der Vermerk sofort (Vergleich mit den gemerkten Werten, keine Extra-Pflege nötig). Alte Berichte und Handeingaben haben keinen Vermerk. Ist der Wetter-Block im Bericht ausgeblendet, fehlt der Vermerk auch.
 - Nicht enthalten: Excel-Exporte (Spalte „Wetter“) tragen keinen Vermerk. Das wurde nicht angefragt.
 - Test: `tests/test_dwd.py`.
+
+## Negative Temperaturen und Quelle in Excel (0.16.1)
+- Wetter, Temperatur: Die iPhone-Zahlentastatur hat kein Minuszeichen, deshalb ging „-3“ von Hand nicht. Die Felder sind jetzt Textfelder mit Zahlen-Tastatur und einem großen ±-Knopf (48 px) daneben. Der Knopf setzt oder entfernt das Minus. Erlaubt sind nur Ziffern, Komma, Punkt und ein Minus am Anfang. Ein einzelnes Minus ohne Zahl wird beim Verlassen des Feldes gelöscht.
+- Excel (Blatt „Berichte“) und die Tabelle (CSV) haben eine neue letzte Spalte „Wetterdaten-Quelle“. Sie enthält „Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung (zusammengefasst und gerundet)“ nur für Berichte, deren Wetterwerte vom Online-Abruf stammen und nicht von Hand geändert wurden.
+- Test: `tests/test_dwd.py` (erweitert), `tests/test_fitts.py` fängt zu kleine Knöpfe.

@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.16.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.16.1", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -642,9 +642,15 @@ async function viewReport() {
 
   const wchips = h("div", { class: "chips pick", role: "radiogroup", "aria-label": "Wetter" });
   WEATHER.forEach(w => wchips.append(h("label", {}, h("input", { type: "radio", name: "wc", value: w, checked: r.weather.cond === w, onchange: () => { r.weather.cond = w; saveR(r); } }), w)));
+  // Temperaturfeld: Die iPhone-Zahlentastatur hat kein Minuszeichen. Darum Textfeld mit Zahlen-Tastatur und ein großer ±-Knopf daneben.
+  const tempInp = (key, label) => { const el = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", "aria-label": label, value: r.weather[key] ?? "", style: "flex:1;min-width:0" });
+    const put = v => { el.value = v; r.weather[key] = v; saveR(r); updDwd(); };
+    el.addEventListener("input", () => { const v = el.value.replace(/[^0-9,.\-]/g, "").replace(/(?!^)-/g, ""); if (v !== el.value) el.value = v; r.weather[key] = el.value; saveR(r); });
+    const leer = () => { if (el.value === "-") put(""); }; el.addEventListener("change", leer); el.addEventListener("blur", leer); // ein einzelnes Minus ist kein Wert
+    return h("div", { style: "display:flex;gap:6px;align-items:stretch" }, el, h("button", { type: "button", class: "small", "aria-label": "Vorzeichen wechseln (plus minus)", style: "min-width:48px;min-height:48px;flex:0 0 auto;padding:0 10px", onclick: () => { const v = el.value.trim(); put(v.startsWith("-") ? v.slice(1) : "-" + v); el.focus(); } }, "±")); };
   const dwdEl = h("p", { class: "muted", style: "font-size:12px;margin:10px 0 0" }, ""), updDwd = () => { const t = dwdNote(r); dwdEl.textContent = t; dwdEl.style.display = t ? "" : "none"; }; updDwd(); // DWD-Vermerk, verschwindet bei Handänderung
   root.append(sec("wetter", "Wetter und Arbeitszeit", wLabel(r.weather), h("div", { oninput: updDwd, onchange: updDwd }, wchips, h("div", { class: "grid", style: "margin-top:10px" },
-    fld("Temp. min °C", inp(r.weather, "tmin", { type: "number", inputmode: "decimal", step: "any", "aria-label": "Temperatur min" }), ""), fld("Temp. max °C", inp(r.weather, "tmax", { type: "number", inputmode: "decimal", step: "any", "aria-label": "Temperatur max" }), ""),
+    fld("Temp. min °C", tempInp("tmin", "Temperatur min"), ""), fld("Temp. max °C", tempInp("tmax", "Temperatur max"), ""),
     fld("Wind", inp(r.weather, "wind", { placeholder: "z. B. schwach", "aria-label": "Wind" }), ""), fld("Arbeitsbeginn", inp(r, "von", { type: "time", "aria-label": "Arbeitsbeginn" }), ""), fld("Arbeitsende", inp(r, "bis", { type: "time", "aria-label": "Arbeitsende" }), "")),
     S.settings.wetter ? h("button", { class: "small", style: "margin-top:10px", onclick: e => fetchWeather(r, e.currentTarget) }, "Wetter online abrufen") : null, dwdEl)));
 
@@ -1179,11 +1185,11 @@ const safeName = s => String(s || "").replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, ""
 function dataJson() { return { v: 2, exported: new Date().toISOString(), projects: S.projects, reports: S.reports, settings: S.settings }; }
 function excelSheets() {
   const pn = id => (proj(id) || {}).name || "", rs = S.reports.slice().sort((a, b) => pn(a.projectId).localeCompare(pn(b.projectId)) || a.date.localeCompare(b.date));
-  const hrs = r => (r.personal || []).reduce((a, x) => a + (num(x.std) || 0), 0), over = [["Baustelle", "Datum", "Wetter", "Beginn", "Ende", "Personenstunden", "Leistungen", "Anmerkungen", "Anordnungen", "Mängel offen", "Fotos", "Abgeschlossen"]];
+  const hrs = r => (r.personal || []).reduce((a, x) => a + (num(x.std) || 0), 0), over = [["Baustelle", "Datum", "Wetter", "Beginn", "Ende", "Personenstunden", "Leistungen", "Anmerkungen", "Anordnungen", "Mängel offen", "Fotos", "Abgeschlossen", "Wetterdaten-Quelle"]];
   const pers = [["Baustelle", "Datum", "Name", "Obermonteur", "Stunden"]], mess = [["Baustelle", "Datum", "Anlage", "Ort", "Kreis", "Bezeichnung", "Leitung", "FI Art", "FI Typ", "FI Nennstrom A", "FI Fehlerstrom mA", "LS Charakteristik", "LS Nennstrom A", "R(PE) Ω", "R(ISO) MΩ", "RCD ms", "RCD mA", "Z(S) Ω", "Hinweis"]];
   const mang = [["Baustelle", "Datum", "Mangel", "Verantwortlich", "Frist", "Status", "Behoben am", "Behebung"]], zae = [["Baustelle", "Datum", "Zählertyp", "Zählernummer", "Stand", "Einheit"]];
   rs.forEach(r => { const P = pn(r.projectId);
-    over.push([P, r.date, wLabel(r.weather), r.von, r.bis, hrs(r), leistungenList(r).join("; "), r.besonderes, r.anordnungen, (r.maengel || []).filter(m => m.status !== "erledigt").length, (r.fotos || []).length, r.locked ? "ja" : "nein"]);
+    over.push([P, r.date, wLabel(r.weather), r.von, r.bis, hrs(r), leistungenList(r).join("; "), r.besonderes, r.anordnungen, (r.maengel || []).filter(m => m.status !== "erledigt").length, (r.fotos || []).length, r.locked ? "ja" : "nein", dwdNote(r) ? DWD_TEXT.replace("Wetterdaten – ", "") : ""]);
     (r.personal || []).forEach(x => pers.push([P, r.date, x.name, x.om ? "ja" : "", num(x.std) == null ? x.std : num(x.std)]));
     ((r.pruef || {}).rows || []).forEach(x => { const e = evalRow(x), n = k => num(x[k]) == null ? x[k] : num(x[k]); mess.push([P, r.date, (r.pruef || {}).anlage, (r.pruef || {}).ort, x.kreis, x.bez, x.leitung, x.fiArt, x.fiTyp, n("fiIn"), n("fiIdn"), x.lsChar, n("lsIn"), n("rpe"), n("riso"), n("rcdMs"), n("rcdMa"), n("zs"), e.issues.join("; ")]); });
     (r.maengel || []).forEach(m => mang.push([P, r.date, m.text, m.verantw, m.frist, m.status, m.fix ? m.fix.date : "", m.fix ? m.fix.note : ""])); (r.zaehler || []).forEach(z => zae.push([P, r.date, z.typ, z.nr, num(z.stand) == null ? z.stand : num(z.stand), z.einheit]));
@@ -1419,9 +1425,9 @@ async function pdfReport(r, p, btn) { // echte PDF-Datei. Auf dem iPhone öffnet
   try { await withBusy(btn, "PDF wird erstellt …", async () => { await flush(); const blob = await buildReportPdf(r, p); if (await saveFile("Bautagebuch " + r.date + " " + safeName(p.name) + ".pdf", blob)) toast("PDF erstellt", true); else toast("Nicht gespeichert. Das PDF wurde abgebrochen.", "warn"); }); } catch (e) { console.error(e); toast("PDF fehlgeschlagen: " + e.message, "warn"); }
 }
 function exportCSV(p) {
-  const rows = [["Datum", "Wetter", "Arbeitsbeginn", "Arbeitsende", "Personal (Std.)", "Personenstunden", "Geräte", "Leistungen", "Material", "Zählerstände", "Anmerkungen", "Anordnungen", "Mängel offen", "Mängel gesamt", "Fotos", "Abgeschlossen"]];
+  const rows = [["Datum", "Wetter", "Arbeitsbeginn", "Arbeitsende", "Personal (Std.)", "Personenstunden", "Geräte", "Leistungen", "Material", "Zählerstände", "Anmerkungen", "Anordnungen", "Mängel offen", "Mängel gesamt", "Fotos", "Abgeschlossen", "Wetterdaten-Quelle"]];
   reportsOf(p.id).slice().reverse().forEach(r => rows.push([r.date, wLabel(r.weather), r.von, r.bis, (r.personal || []).map(x => x.name + " " + (x.std || "")).join(", "), (r.personal || []).reduce((a, x) => a + (num(x.std) || 0), 0), (r.geraete || []).map(x => x.name).join(", "), leistungenList(r).join("; "),
-    (r.lieferungen || []).map(x => x.text + (x.nr ? " LS " + x.nr : "")).join(", "), (r.zaehler || []).map(x => x.nr + (x.typ ? " (" + x.typ + ")" : "") + ": " + x.stand + " " + (x.einheit || "")).join(", "), r.besonderes, r.anordnungen, (r.maengel || []).filter(m => m.status !== "erledigt").length, (r.maengel || []).length, (r.fotos || []).length, r.locked ? "ja" : "nein"]));
+    (r.lieferungen || []).map(x => x.text + (x.nr ? " LS " + x.nr : "")).join(", "), (r.zaehler || []).map(x => x.nr + (x.typ ? " (" + x.typ + ")" : "") + ": " + x.stand + " " + (x.einheit || "")).join(", "), r.besonderes, r.anordnungen, (r.maengel || []).filter(m => m.status !== "erledigt").length, (r.maengel || []).length, (r.fotos || []).length, r.locked ? "ja" : "nein", dwdNote(r) ? DWD_TEXT.replace("Wetterdaten – ", "") : ""]));
   saveFile("Bautagebuch " + safeName(p.name) + ".csv", new Blob(["﻿" + rows.map(r => r.map(csvCell).join(";")).join("\r\n")], { type: "text/csv" })).then(saved => { if (saved) toast("Tabelle erstellt", true); else toast("Nicht gespeichert. Der Export wurde abgebrochen.", "warn"); });
 }
 /* ---------- Zoom sperren (außer in der Foto-Ansicht) und Update-Hinweis ---------- */
@@ -1519,6 +1525,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.16.1": ["Wetter: Temperatur lässt sich jetzt auch negativ eintragen (± Knopf neben dem Feld)", "Excel und Tabelle (CSV): neue Spalte „Wetterdaten-Quelle“ mit dem DWD-Vermerk"],
   "0.16.0": ["Wetter: Nach dem Online-Abruf steht jetzt dauerhaft der DWD-Quellenvermerk unter den Wetterwerten, im PDF und im Druck. Wer einen Wert von Hand ändert, bei dem verschwindet der Vermerk"],
   "0.15.3": ["Datenschutz und Rechtliches: drei Texte aktualisiert (Wetter-Absatz, Hinweis zu Firmendaten, Quellenangabe Wetterdaten)"],
   "0.15.2": ["Wetter: Standort wird jetzt auf etwa 10 km gerundet (eine Nachkommastelle) statt auf 1 km", "Die Seite „Technische Hinweise“ ist weg, die Datenschutzerklärung deckt alles ab"],
