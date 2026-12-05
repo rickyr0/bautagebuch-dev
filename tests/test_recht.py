@@ -13,7 +13,7 @@ with sync_playwright() as p:
     txt = pg.locator("body").inner_text()
     check("Platzhalter stehen im Text und sind an einer Stelle gesammelt", all(k in txt for k in ["[NAME oder FIRMA]", "[PROJEKT-E-MAIL]", "[DATUM]", "[wird nachgetragen, sobald die Angaben feststehen]"]) and pg.evaluate("Object.keys(PLATZHALTER).join()") == "NAME,MAIL,DATUM,ANBIETER")
     check("Nichts von 'NICHT IN DIE APP' steht in der App", not any(k in txt for k in ["schützt rechtlich nicht", "Offene Punkte für Januar", "Anweisung für den Dev-Chat", "Vorlage für die Firma", "Wortlaut der DWD-Quellenangabe"]))
-    check("Abschnitte 1 bis 4 übernommen (Stichproben)", all(k in txt for k in ["Kurz gesagt: Das Bautagebuch speichert deine Eingaben nur auf deinem Gerät.", "Art. 6 Abs. 1 lit. f DSGVO", "Eine Datenschutzerklärung dieses Dienstes konnten wir nicht finden.", "Dieses Bautagebuch ist ein kostenloses Projekt in der Testphase.", "Weitergabe und Veränderung brauchen die Zustimmung des Anbieters.", "Quelle: Deutscher Wetterdienst (DWD), abgerufen über den Dienst Bright Sky (brightsky.dev).", "Es werden nur Systemschriften verwendet."]))
+    check("Abschnitte 1 bis 4 übernommen (Stichproben)", all(k in txt for k in ["Kurz gesagt: Das Bautagebuch speichert deine Eingaben nur auf deinem Gerät.", "Art. 6 Abs. 1 lit. f DSGVO", "Eine Datenschutzerklärung dieses Dienstes konnten wir nicht finden.", "Dieses Bautagebuch ist ein kostenloses Projekt in der Testphase.", "Weitergabe und Veränderung brauchen die Zustimmung des Anbieters.", "Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung (zusammengefasst und gerundet), abgerufen über den Dienst Bright Sky (brightsky.dev).", "Es werden nur Systemschriften verwendet.", "auf etwa 10 km gerundete Standort", "Auch der gerundete Standort kann auf die Gegend einer Baustelle hindeuten.", "Daten anderer Personen und Firmendaten: Trag nur ein, was du wirklich brauchst", "Klär mit deinem Chef, ob und welche Firmendaten du eintragen darfst"]))
     cards = pg.locator("section.card")
     check("Layout: 7 Zwischenüberschriften, Nutzung 5 und Lizenzen 4 Listenpunkte", cards.nth(0).locator("h3").count() == 7 and cards.nth(2).locator("li").count() == 5 and cards.nth(3).locator("li").count() == 4, (cards.nth(0).locator("h3").count(), cards.nth(2).locator("li").count(), cards.nth(3).locator("li").count()))
     check("Nutzungshinweis: Passwort allein reicht für die Sicherung (kein Wiederherstellungscode mehr im Text)", "Ohne das Passwort sind verschlüsselte Sicherungen nicht lesbar." in txt and "Wiederherstellungscode" not in txt)
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     # offline lesbar
     ctx.set_offline(True); pg.reload(); pg.wait_for_selector("text=Baustellen"); pg.wait_for_timeout(800)
     pg.get_by_role("button", name="Einstellungen").click(); pg.wait_for_timeout(600); pg.locator(".list-item", has_text="Datenschutz und Rechtliches").click(); pg.wait_for_timeout(600)
-    check("Offline lesbar", "Quelle: Deutscher Wetterdienst (DWD)" in pg.locator("body").inner_text()); ctx.set_offline(False)
+    check("Offline lesbar", "Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung" in pg.locator("body").inner_text()); ctx.set_offline(False)
     # Wetter-Einschalt-Dialog
     pg.get_by_role("button", name="Zurück").click(); pg.wait_for_timeout(600); pg.locator(".list-item", has_text="Sicherheit").click(); pg.wait_for_timeout(700)
     pg.locator("label[for=o-wetter]").click(); pg.wait_for_timeout(500)

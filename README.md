@@ -127,3 +127,7 @@ Die vollständige, gepflegte To-Do-Liste steht im Claude-Projekt „Bautagebuch�
 ## Technische Hinweise weg, Wetter-Rundung (0.15.2)
 - Die Seite „Technische Hinweise“ (alter Datenschutz-Text) ist entfernt. Die Datenschutzerklärung unter „Datenschutz und Rechtliches“ deckt alles ab. Der Test prüft, dass es weder den Knopf noch die Funktion noch den alten Satz „Ohne deine Zustimmung …“ gibt.
 - Wetter: Der Standort geht jetzt auf eine Nachkommastelle gerundet an Bright Sky (etwa 10 km statt 1 km). Texte in den Einstellungen und in der Rückfrage sagen „etwa 10 km“. Der Test prüft die abgesendete Adresse.
+
+## Rechtstexte abgeglichen (0.15.3)
+- Drei Texte aus dem Projektdokument `rechtstexte-entwurf` (Stand 05.12.2026) übernommen: Wetter-Absatz in der Datenschutzerklärung („etwa 10 km“, „Gegend einer Baustelle“), Punkt „Daten anderer Personen und Firmendaten“ im Nutzungshinweis, Wetterdaten-Quelle („Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung“). Der Rest der Abschnitte 1 bis 4 stimmt mit dem Dokument überein.
+- Test: `tests/test_recht.py` prüft die neuen Texte.

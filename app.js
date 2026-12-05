@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.15.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.15.3", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -1508,6 +1508,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.15.3": ["Datenschutz und Rechtliches: drei Texte aktualisiert (Wetter-Absatz, Hinweis zu Firmendaten, Quellenangabe Wetterdaten)"],
   "0.15.2": ["Wetter: Standort wird jetzt auf etwa 10 km gerundet (eine Nachkommastelle) statt auf 1 km", "Die Seite „Technische Hinweise“ ist weg, die Datenschutzerklärung deckt alles ab"],
   "0.15.1": ["Sicherungs-Passwort: Fortschrittsbalken zeigt, wann 14 Zeichen erreicht sind", "Nutzungshinweis: Satz zum Wiederherstellungscode berichtigt (die Sicherung braucht nur das Passwort)"],
   "0.15.0": ["Sicherung: Passwort braucht jetzt mindestens 14 Zeichen, mit Hinweis, dass die Namen in der ZIP ohne Passwort lesbar sind", "„Alle Daten löschen“ zeigt in der letzten Rückfrage, wann die letzte Sicherung war"],
@@ -1559,7 +1560,7 @@ const RECHT = {
     "## Aufruf und Updates (Hosting bei GitHub)",
     "Die App wird über GitHub Pages bereitgestellt (GitHub Inc., USA). Beim Start, beim Herunterziehen zum Aktualisieren und bei \"Jetzt aktualisieren\" ruft dein Gerät Dateien bei GitHub ab. Dabei sieht GitHub deine IP-Adresse, den Gerätetyp und die Uhrzeit. GitHub speichert die IP-Adresse aus Sicherheitsgründen. Daten aus der App werden nicht übertragen. Rechtsgrundlage ist das berechtigte Interesse, die App bereitzustellen (Art. 6 Abs. 1 lit. f DSGVO). Dabei kann Datenübermittlung in die USA stattfinden. Näheres steht in der Datenschutzerklärung von GitHub.",
     "## Wetter (nur nach Einschalten und Bestätigung)",
-    "Wenn du die Wetterfunktion einschaltest und bestätigst, fragt die App den Dienst api.brightsky.dev ab. Das ist der Dienst eines Dritten, der Daten des Deutschen Wetterdienstes bereitstellt. Gesendet werden der gerundete Standort, das Datum und technisch deine IP-Adresse. Der Standort kann auf eine Baustelle hindeuten. Eine Datenschutzerklärung dieses Dienstes konnten wir nicht finden. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie, indem du die Funktion ausschaltest. Schalte sie nicht ein, wenn der Baustellenstandort vertraulich ist.",
+    "Wenn du die Wetterfunktion einschaltest und bestätigst, fragt die App den Dienst api.brightsky.dev ab. Das ist der Dienst eines Dritten, der Daten des Deutschen Wetterdienstes bereitstellt. Gesendet werden der auf etwa 10 km gerundete Standort, das Datum und technisch deine IP-Adresse. Auch der gerundete Standort kann auf die Gegend einer Baustelle hindeuten. Eine Datenschutzerklärung dieses Dienstes konnten wir nicht finden. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie, indem du die Funktion ausschaltest. Schalte sie nicht ein, wenn der Baustellenstandort vertraulich ist.",
     "## Karten (nur nach Antippen)",
     "Wenn du im Karten-Dialog Apple Karten oder Google Maps wählst, wird die Adresse an Apple oder Google übermittelt. \"Adresse kopieren\" sendet nichts.",
     "## Diktat (standardmäßig aus)",
@@ -1579,10 +1580,10 @@ const RECHT = {
     "- Datensicherung: Die Daten liegen nur auf deinem Gerät. Gehen sie dort verloren, kann der Anbieter sie nicht wiederherstellen. Mach regelmäßig eine Sicherung. Bewahre das Sicherungs-Passwort sicher auf. Ohne das Passwort sind verschlüsselte Sicherungen nicht lesbar.",
     "- Haftung: Gesetzliche Haftung bei Vorsatz und grober Fahrlässigkeit sowie für Schäden an Leben, Körper und Gesundheit bleibt unberührt. Darüber hinaus ist die Haftung für die kostenlose Nutzung ausgeschlossen.",
     "- Rechte an der App: App und Quellcode sind urheberrechtlich geschützt, alle Rechte bleiben beim Anbieter. Du darfst die App kostenlos nutzen. Weitergabe und Veränderung brauchen die Zustimmung des Anbieters.",
-    "- Daten anderer Personen: Fotos von Personen und Unterschriften nur mit deren Einverständnis."]],
+    "- Daten anderer Personen und Firmendaten: Trag nur ein, was du wirklich brauchst, und lösche Berichte, die du nicht mehr benötigst. Fotos von Personen und Unterschriften nur mit deren Einverständnis. Klär mit deinem Chef, ob und welche Firmendaten du eintragen darfst, bevor du es tust."]],
   lizenzen: ["Lizenzen und Quellen", [
     "- Code: Die App besteht aus eigenem Code. ZIP, Verschlüsselung, PDF und Excel sind selbst geschrieben, dazu kommt die Verschlüsselungsfunktion deines Browsers. Fremdbibliotheken sind nicht eingebunden.",
-    "- Wetterdaten: Quelle: Deutscher Wetterdienst (DWD), abgerufen über den Dienst Bright Sky (brightsky.dev).",
+    "- Wetterdaten: Datenbasis: Deutscher Wetterdienst, eigene Bearbeitung (zusammengefasst und gerundet), abgerufen über den Dienst Bright Sky (brightsky.dev).",
     "- Karten: Apple Karten und Google Maps werden nur verlinkt, nicht eingebettet.",
     "- Schriften: Es werden nur Systemschriften verwendet."]]
 };
