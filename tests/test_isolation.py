@@ -74,7 +74,7 @@ with sync_playwright() as p:
     path = os.path.join(tempfile.mkdtemp(), d.value.suggested_filename); d.value.save_as(path)
     check("Live-Sicherung heißt wie bisher", os.path.basename(path).startswith("Bautagebuch-Sicherung-"), os.path.basename(path))
     dev.reload(); dev.wait_for_selector("text=Baustellen")
-    dev.get_by_role("button", name="Einstellungen").click(); dev.wait_for_timeout(500); dev.locator(".list-item", has_text="Daten").click(); dev.wait_for_timeout(500)
+    dev.get_by_role("button", name="Einstellungen").click(); dev.wait_for_timeout(500); dev.locator(".list-item").filter(has=dev.get_by_text("Daten", exact=True)).click(); dev.wait_for_timeout(500)
     dev.set_input_files("input[type=file][accept*='zip'], input[type=file]:not([accept*='image'])", path)
     dev.fill(".modal:not(.closing) #pt-in", "testpasswort-123456"); dev.locator(".modal:not(.closing)").get_by_role("button", name="Öffnen", exact=True).click()
     dev.locator(".modal:not(.closing)").get_by_role("button", name="Einlesen", exact=True).click(); dev.wait_for_timeout(1200)

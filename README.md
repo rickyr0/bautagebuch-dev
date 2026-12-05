@@ -93,3 +93,18 @@ Dev zählt eigenständig (0.1.0, 0.2.0, …). Pro Version hochzählen: `version`
 - Unten im Plan sitzt ein ☰-Knopf mit dem aktuellen Modus. Antippen öffnet ein senkrechtes Menü nach oben: Bewegen, Zeichnen, Text, Radierer, Zurück. Tippen neben das Menü schließt es.
 - Vorhandenen Text antippen (ohne Ziehen) öffnet „Text ändern“. Ziehen verschiebt ihn weiter.
 - Umschalten baut nichts mehr neu auf und die Knöpfe haben `touch-action: manipulation` (kein Warten auf Doppeltipp-Zoom).
+
+## Datenschutz Runde A (0.14.0)
+- Einstellungen haben jetzt 5 Punkte. Neu: „Datenschutz und Rechtliches“ mit den technischen Hinweisen (Knopf), Datenschutzerklärung, Anbieterangaben (Impressum), Nutzungs- und Haftungshinweisen sowie „Lizenzen und Quellen“ (DWD-Quellenangabe, Bright Sky, Karten, eigener Code). Der Eintrag „Datenschutz und Hilfe“ unter „Daten“ ist hierher umgezogen.
+- Alle Texte stehen an einer Stelle in `app.js`, im Block `RECHT` (markiert mit „TEXTE Datenschutz und Rechtliches“). Platzhalter beginnen mit `[PLATZHALTER` und erscheinen als Hinweis-Kasten. Zum Einfügen nur den Text austauschen. Alles ist offline lesbar.
+- Karten-Dialog: Hinweis, dass die Adresse bei Apple Karten, Karten-App und Google Maps an Apple bzw. Google geht. „Adresse kopieren“ sendet nichts.
+- Wetter: Einschalt-Dialog und Rückfrage nennen api.brightsky.dev ausdrücklich als Dienst eines Dritten, an den gerundeter Standort, Datum und technisch die IP gehen.
+- Entscheidung: keine LICENSE-Datei vorerst. Nutzungstext: kostenlos nutzbar, Quellcode nicht zur Weitergabe.
+- Tests: `tests/test_recht.py`.
+
+## To-Do Datenschutz (offen)
+- Runde B: „Alle Daten löschen“ mit Hinweis „Letzte Sicherung …“, Test mit GPS-Foto, Sicherungs-Passwort mindestens 14 Zeichen, Hinweis im Sicherungs-Dialog, dass Namen (Ordner/Dateien) ohne Passwort lesbar sind.
+- Offen: PIN-Hash liegt im Klartext in den Einstellungen (IndexedDB). Wer die Datenbank kopiert, kann die PIN offline probieren.
+- Offen: PDF-Pläne werden unverändert abgelegt, ihre Metadaten (Autor, Programm, evtl. Ort) bleiben erhalten. Bild-Pläne und Fotos sind sauber (werden neu gezeichnet).
+- Offen: Fehlversuch-Zähler der PIN liegt nur im Arbeitsspeicher, ein App-Neustart setzt ihn zurück.
+- Entschieden: Verschlüsselung der lokalen Daten (Runde C/D) wird vorerst nicht gebaut.

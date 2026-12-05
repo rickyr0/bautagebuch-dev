@@ -14,7 +14,7 @@
    ============================================================================ */
 const DEV = true;
 const CFG = DEV
-  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.13.2", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
+  ? { name: "Bautagebuch DEV", db: "bautagebuch-dev", version: "0.14.0", basis: "1.9.1", filePrefix: "Bautagebuch-DEV", theme: "#1f6fd0", cachePrefix: "bautagebuch-dev-" }
   : { name: "Bautagebuch", db: "bautagebuch", version: "1.9.1", basis: "", filePrefix: "Bautagebuch", theme: "#d4570a", cachePrefix: "bautagebuch-v" };
 const VERSION = CFG.version;
 const $app = document.getElementById("app");
@@ -66,6 +66,7 @@ function mapChoice(adr) {
   const q = encodeURIComponent(adr), ua = navigator.userAgent || "", apple = /iPhone|iPad|iPod|Macintosh/.test(ua), droid = /Android/.test(ua); let m;
   const opt = (label, href) => h("a", { class: "btn optlink", href, rel: "noopener", onclick: () => setTimeout(() => m.remove(), 50) }, label);
   m = modal([h("h2", { style: "margin-bottom:6px" }, "Karten öffnen"), h("p", { class: "muted", style: "margin:0 0 10px" }, adr),
+    h("p", { class: "notice", style: "margin:0 0 10px" }, "Wenn du Apple Karten, die Karten-App oder Google Maps antippst, geht die Adresse an Apple bzw. Google. „Adresse kopieren“ sendet nichts."),
     h("div", { style: "display:grid;gap:8px" },
       apple ? opt("Apple Karten", "https://maps.apple.com/?q=" + q) : droid ? opt("Karten-App des Handys", "geo:0,0?q=" + q) : null,
       opt("Google Maps", "https://www.google.com/maps/search/?api=1&query=" + q),
@@ -919,7 +920,7 @@ async function planViewer(p, pl) {
 function wmo(c) { if (c === 0) return "Sonnig"; if (c <= 2) return "Heiter"; if (c === 3) return "Bewölkt"; if (c === 45 || c === 48) return "Nebel"; if (c >= 95) return "Gewitter"; if (c >= 80 && c <= 82) return "Schauer"; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "Schnee"; return "Regen"; }
 async function fetchWeather(r, btn) { // Daten des Deutschen Wetterdienstes (DWD), geliefert über die freie Schnittstelle api.brightsky.dev. Nur für Orte in Deutschland.
   if (!navigator.onLine) return toast("Kein Netz. Wetter bitte von Hand eintragen.", "warn");
-  if (!(await ask("Dein ungefährer Standort (auf etwa 1 km gerundet) und das Datum werden jetzt an api.brightsky.dev geschickt, um DWD-Wetterdaten zu holen. Das funktioniert nur in Deutschland. Fortfahren?", "Abrufen", false))) return;
+  if (!(await ask("Dein ungefährer Standort (auf etwa 1 km gerundet) und das Datum gehen jetzt an api.brightsky.dev, einen Dienst eines Dritten. Der Dienst sieht auch deine IP-Adresse. Das funktioniert nur in Deutschland. Fortfahren?", "Abrufen", false))) return;
   const bz = busyOn(btn, "Standort wird bestimmt …");
   navigator.geolocation.getCurrentPosition(async pos => {
     try { bz.set("Wetter wird geladen …"); const lat = pos.coords.latitude.toFixed(2), lon = pos.coords.longitude.toFixed(2), d2 = new Date(r.date + "T12:00:00"); d2.setDate(d2.getDate() + 1); const next = d2.getFullYear() + "-" + pad2(d2.getMonth() + 1) + "-" + pad2(d2.getDate());
@@ -1504,6 +1505,7 @@ async function applyUpdate(version) {
   location.reload();
 }
 const CHANGES = { // Was ist neu: wird einmal nach einem Update in der Karte „Neuigkeiten“ gezeigt
+  "0.14.0": ["Neu in den Einstellungen: „Datenschutz und Rechtliches“ (Hinweise, Impressum, Nutzung, Lizenzen und Quellen; Texte folgen)", "Karten: Hinweis, dass die Adresse an Apple bzw. Google geht", "Wetter: Hinweis nennt api.brightsky.dev als Dienst eines Dritten"],
   "0.13.2": ["Pläne: Werkzeuge jetzt in einem ☰-Menü (öffnet nach oben, mit Zurück)", "Pläne: Text durch erneutes Antippen ändern", "Pläne: schnelleres Umschalten zwischen den Werkzeugen"],
   "0.13.1": ["Pläne: Text lässt sich jetzt verschieben (antippen und ziehen)", "Pläne: neuer Radierer, löscht ganze Striche und Texte, die man berührt", "„Zurück“ macht jetzt auch Verschieben und Radieren rückgängig"],
   "0.13.0": ["Neuer Reiter „Pläne“ in der Baustelle: Bilder und PDF ablegen", "Pläne ansehen, zoomen und einzeichnen, Original bleibt unverändert", "Plan teilen, auch mit Einzeichnungen", "Einstellungen: „Ich und Firma“ heißt jetzt „Profil“"],
@@ -1527,8 +1529,23 @@ async function checkUpdate() { // eine Abfrage von version.json (beim Start und 
 }
 
 /* ---------- 5d. Einstellungen und Datenschutz ---------- */
+/* ===== TEXTE „Datenschutz und Rechtliches“ =====
+   Alle Texte dieser Seite stehen hier an einer Stelle. Jeder Eintrag ist eine Liste von Absätzen.
+   Absätze, die mit [PLATZHALTER beginnen, werden als Hinweis-Kasten gezeigt. Zum Ersetzen einfach den Text austauschen
+   (Anführungszeichen und Komma am Ende jeder Zeile stehen lassen). Die Texte liegen in der App und sind offline lesbar. */
+const RECHT = {
+  datenschutz: ["Datenschutzerklärung", ["[PLATZHALTER: Datenschutzerklärung folgt. Hier kommt der Text hin.]"]],
+  anbieter: ["Anbieterangaben (Impressum)", ["[PLATZHALTER: Name und Anschrift des Anbieters folgen. Hier kommt der Text hin.]"]],
+  nutzung: ["Nutzungs- und Haftungshinweise", ["Diese App ist kostenlos nutzbar. Der Quellcode ist nicht zur Weitergabe bestimmt.", "[PLATZHALTER: Haftungs- und weitere Nutzungshinweise folgen. Hier kommt der Text hin.]"]],
+  lizenzen: ["Lizenzen und Quellen", [
+    "Eigener Code: Die App besteht aus eigenem Code. Es sind keine fremden Programmbibliotheken eingebunden. ZIP-Sicherung, PDF- und Excel-Erstellung sind selbst geschrieben. Für die Verschlüsselung nutzt die App die Funktionen deines Browsers (Web Crypto).",
+    "Schriften: Es werden die Schriften deines Geräts verwendet, keine aus dem Internet.",
+    "Wetterdaten: Quelle: Deutscher Wetterdienst (DWD). Die Daten werden nur auf deinen Wunsch über den Dienst Bright Sky (api.brightsky.dev) abgerufen. Die App rundet und rechnet sie um (eigene Bearbeitung). Nutzungsbedingungen des DWD: dwd.de/copyright",
+    "Karten: Apple Karten und Google Maps werden nur geöffnet, wenn du sie im Karten-Dialog antippst. Es gelten die Bedingungen von Apple bzw. Google.",
+    "Diktieren: übernimmt dein Browser bzw. dein Betriebssystem, nicht diese App."]]
+};
 function viewSettings() {
-  const root = h("div"), s = S.settings, grp = { ich: h("div"), listen: h("div"), sicher: h("div"), daten: h("div") };
+  const root = h("div"), s = S.settings, grp = { ich: h("div"), listen: h("div"), sicher: h("div"), daten: h("div"), recht: h("div") };
   const card = (t, ...c) => h("section", { class: "card" }, h("h2", { style: "margin-bottom:10px" }, t), ...c);
   const nm = h("input", { id: "s-name", value: s.name, placeholder: "Dein Name" }), fi = h("input", { id: "s-firma", value: s.firma, placeholder: "Betrieb" });
   nm.addEventListener("input", () => { s.name = nm.value; saveSettings(); }); fi.addEventListener("input", () => { s.firma = fi.value; saveSettings(); });
@@ -1542,7 +1559,7 @@ function viewSettings() {
   const opt = (key, label, info, why) => { const cb = h("input", { type: "checkbox", id: "o-" + key, checked: s[key] ? true : null }); cb.addEventListener("change", async () => { if (cb.checked) { await inform(label, why); } s[key] = cb.checked; saveSettings(); await flush(); });
     return h("div", { style: "margin:10px 0" }, h("label", { for: "o-" + key, style: "display:flex;gap:10px;align-items:flex-start;text-transform:none;font-size:15px;color:var(--ink);letter-spacing:0" }, cb, h("span", {}, h("b", {}, label), h("br"), h("span", { class: "muted", style: "font-weight:400" }, info)))); };
   grp.sicher.append(card("Freiwillige Online-Funktionen", h("p", { class: "muted" }, "Standardmäßig aus. Ohne diese Haken verlässt nichts dein Gerät."),
-    opt("wetter", "Wetter online abrufen", "Schickt bei jedem Abruf deinen auf etwa 1 km gerundeten Standort an api.brightsky.dev (DWD-Daten).", ["Beim Abruf werden gerundete Koordinaten und das Datum an api.brightsky.dev (DWD-Daten) gesendet. Der Dienst sieht dabei technisch auch deine IP-Adresse. Es gibt kein Konto und keinen Schlüssel. Du wirst vor jedem Abruf noch einmal gefragt."]),
+    opt("wetter", "Wetter online abrufen", "Schickt bei jedem Abruf deinen auf etwa 1 km gerundeten Standort an api.brightsky.dev, einen Dienst eines Dritten (DWD-Daten).", ["Beim Abruf gehen gerundete Koordinaten und das Datum an api.brightsky.dev. Das ist ein Dienst eines Dritten (Bright Sky), nicht dieser App und nicht des Deutschen Wetterdienstes.", "Der Dienst sieht dabei technisch auch deine IP-Adresse. Was er damit macht, bestimmt er selbst, darauf hat diese App keinen Einfluss. Es gibt kein Konto und keinen Schlüssel. Du wirst vor jedem Abruf noch einmal gefragt."]),
     opt("diktat", "Diktieren", SR ? "Sprache wird zu Text. Das macht dein Browser, nicht diese App." : "Dein Browser unterstützt das Diktieren nicht.", ["Das Diktieren übernimmt dein Browser oder Betriebssystem. Je nach Hersteller wird die Aufnahme dafür an dessen Server geschickt (zum Beispiel Apple oder Google). Diese App selbst speichert oder sendet keine Sprache. Diktiere keine Namen oder sensiblen Angaben, wenn du das nicht möchtest."])));
   const lockSel = h("select", { "aria-label": "Sperren nach", onchange: e => { s.lockMin = Number(e.target.value); saveSettings(); } }, ...[1, 2, 5, 10, 15, 30].map(n => h("option", { value: String(n), selected: (s.lockMin || 1) === n ? "selected" : null }, n === 1 ? "1 Minute" : n + " Minuten")));
   const bioBox = h("div"); if (s.pin) bioAvail().then(ok => { if (!ok) return; bioBox.append(s.faceId ? h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("span", {}, "Face ID ist an"), h("button", { class: "small", onclick: async () => { S.settings.faceId = null; saveSettings(); await flush(); render(); } }, "Ausschalten")) : h("button", { onclick: bioEnable }, "Mit Face ID entsperren einrichten")); });
@@ -1553,12 +1570,13 @@ function viewSettings() {
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "primary", onclick: exportBackup }, "Sicherung erstellen"), imp, h("button", { onclick: () => imp.click() }, "Sicherung einlesen"))));
   const mem = h("p", { class: "muted" }, "Speicher wird geprüft …");
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const per = navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(false); per.then(pv => { mem.textContent = "Belegt: " + (e.usage / 1048576).toFixed(1) + " MB von etwa " + Math.round(e.quota / 1048576) + " MB. Dauerhafter Speicher: " + (pv ? "ja" : "nein, der Browser kann bei Platzmangel aufräumen. Eine Sicherung ist daher wichtig.") }); });
-  grp.daten.append(card("Speicher", mem), card("Datenschutz und Hilfe", h("button", { onclick: () => go("privacy") }, "Datenschutz-Hinweise lesen")),
-    card("Alle Daten löschen", h("p", { class: "muted" }, "Entfernt alle Baustellen, Berichte, Fotos und Einstellungen von diesem Gerät. Das kann nicht rückgängig gemacht werden."), h("button", { class: "danger", onclick: async () => {
+  grp.daten.append(card("Speicher", mem), card("Alle Daten löschen", h("p", { class: "muted" }, "Entfernt alle Baustellen, Berichte, Fotos und Einstellungen von diesem Gerät. Das kann nicht rückgängig gemacht werden."), h("button", { class: "danger", onclick: async () => {
       if (!(await ask("Wirklich ALLE Daten auf diesem Gerät löschen?", "Weiter"))) return; if (!(await ask("Letzte Rückfrage: Alles löschen? Hast du eine Sicherung?", "Alles löschen"))) return;
       await wipeAll(); toast("Alle Daten gelöscht"); go("home"); } }, "Alle Daten löschen")));
-  // Hick: Hauptmenü mit 4 Punkten, jeder öffnet eine Unterseite
-  const SUBS = [["ich", "Profil", "Name, Firma, Logo, Darstellung"], ["listen", "Listen", "Tätigkeiten, Messgeräte, FI-Arten, FI-Typen, LS"], ["sicher", "Sicherheit", "App-Sperre, Online-Funktionen"], ["daten", "Daten", "Sicherung, Speicher, Datenschutz, Löschen"]];
+  const rcard = k => card(RECHT[k][0], ...RECHT[k][1].map(t => h("p", { class: t.startsWith("[PLATZHALTER") ? "notice" : "" }, t)));
+  grp.recht.append(card("Technische Hinweise", h("p", { class: "muted" }, "Wo liegen deine Daten, was verlässt das Gerät, was ist verschlüsselt."), h("button", { onclick: () => go("privacy") }, "Datenschutz-Hinweise lesen")), rcard("datenschutz"), rcard("anbieter"), rcard("nutzung"), rcard("lizenzen"));
+  // Hick: Hauptmenü mit 5 Punkten, jeder öffnet eine Unterseite
+  const SUBS = [["ich", "Profil", "Name, Firma, Logo, Darstellung"], ["listen", "Listen", "Tätigkeiten, Messgeräte, FI-Arten, FI-Typen, LS"], ["sicher", "Sicherheit", "App-Sperre, Online-Funktionen"], ["daten", "Daten", "Sicherung, Speicher, Löschen"], ["recht", "Datenschutz und Rechtliches", "Hinweise, Impressum, Nutzung, Lizenzen"]];
   const cur = SUBS.find(x => x[0] === nav.sub);
   if (cur) { root.append(topbar(cur[1], () => setSub(null)), grp[cur[0]]); return root; }
   root.append(topbar("Einstellungen", () => go("home")));
